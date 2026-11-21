@@ -76,6 +76,28 @@ WORKFLOWS = [
     ("backup-banco.yml", "Backup do banco", "domingo às 3h", 7 * 24 + 4),
 ]
 
+# O que roda em cada dia (calendário da seção de rotinas). É à mão: mudou o
+# horário de uma rotina ou nasceu outra, mude aqui. O terceiro campo marca o
+# que depende do Paulo. Dia 0 = segunda.
+TODO_DIA = [("4h", "Painel"), ("6h17", "Manter banco ativo"), ("7h", "Deploy do site"),
+            ("8h e 20h", "Baixar transcrições")]
+SEMANA = {
+    0: [("9h", "Coleta do lote, capas e newsletter", False),
+        ("10h30", "Post de sexta fica pronto pra você revisar", False)],
+    1: [("manhã", "Newsletter sai, depois do seu ok", True)],
+    4: [("manhã", "Você posta no LinkedIn", True), ("noite", "Você posta no Instagram", True)],
+    6: [("3h", "Backup do banco", False),
+        ("21h", "Extração dos episódios da semana e rascunho da newsletter", False)],
+}
+
+
+def calendario() -> dict:
+    dias = ["seg", "ter", "qua", "qui", "sex", "sáb", "dom"]
+    return {"todo_dia": [{"hora": h, "nome": n} for h, n in TODO_DIA],
+            "dias": [{"dia": d, "itens": [{"hora": h, "nome": n, "voce": v} for h, n, v in SEMANA.get(i, [])]}
+                     for i, d in enumerate(dias)]}
+
+
 # Vercel Pro (desde nov/2026): sem limite por recurso, US$ 20 de crédito por
 # mês que cobrem qualquer consumo; passou disso, cobra à parte.
 VERCEL_TEAM = "team_gEWElu3dp9k9R4Wl6EeBpjES"
@@ -803,6 +825,7 @@ def main():
         }],
         "alertas": alertas,
         "rotinas": lista_rotinas,
+        "calendario": calendario(),
         "episodios": eps,
         "acervo": [acervo_resumo],
         "acervo_progresso": acervo_progresso,

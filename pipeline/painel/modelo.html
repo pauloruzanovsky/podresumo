@@ -96,6 +96,18 @@
   tr:last-child td { border-bottom: 0; }
   td .d { display: block; font-size: 13px; color: var(--text-2); }
 
+  /* calendário da semana: uma linha por dia, hoje marcado */
+  .cal { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+  .cal li { display: grid; grid-template-columns: 4.5rem minmax(0, 1fr); gap: 2px 12px; padding: 9px 10px; border-top: 1px solid var(--line); border-left: 3px solid transparent; }
+  .cal li:first-child { border-top: 0; }
+  .cal li.hoje { border-left-color: var(--clay); background: var(--soft); }
+  .cal .dia { font-weight: 500; }
+  .cal li.hoje .dia::after { content: " · hoje"; font-weight: 400; font-size: 13px; color: var(--text-2); }
+  .cal .itens { display: flex; flex-direction: column; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+  .cal .h { display: inline-block; min-width: 4.4em; font-size: 13px; color: var(--text-2); font-variant-numeric: tabular-nums; }
+  .cal .nada { color: var(--text-3); font-size: 13px; }
+  .cal .voce { font-weight: 600; }
+
   details summary { cursor: pointer; font-size: 13px; color: var(--text-2); }
   details[open] summary { margin-bottom: 10px; }
   .links { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -146,6 +158,10 @@
       <thead><tr><th>Rotina</th><th>Última</th><th>Próxima</th><th>Situação</th></tr></thead>
       <tbody id="rotinas-tb"></tbody>
     </table></div>
+    <div id="cal-bloco" style="display:flex;flex-direction:column;gap:8px">
+      <div class="lbl">O que roda em cada dia · em negrito, o que depende de você</div>
+      <ul class="cal" id="cal"></ul>
+    </div>
   </section>
 
   <nav class="links" id="links">
@@ -346,6 +362,23 @@ const D = /*__DADOS__*/null;
     const a = el('a', null, 'GitHub Actions (' + gh.length + ')'); a.href = 'https://github.com/pauloruzanovsky/podresumo/actions'; a.target = '_blank'; a.rel = 'noopener';
     const ultima = gh.map((x) => x.ultima).filter(Boolean).sort().pop();
     linhaRot(a, curto(ultima), 'todo dia', pior ? pior.status : 'ok', ghOk + ' de ' + gh.length + ' deram certo' + (pior ? ': ' + pior.nome + ' falhou' : ''));
+  }
+
+  // calendário da semana (dentro da seção de rotinas)
+  const C = D.calendario;
+  if (!C) $('cal-bloco').hidden = true;
+  else {
+    const item = (x) => { const s = el('span', x.voce ? 'voce' : null); s.append(el('span', 'h', x.hora), x.nome); return s; };
+    const linha = (rotulo, itens, hoje) => {
+      const li = el('li', hoje ? 'hoje' : null);
+      const box = el('span', 'itens');
+      if (itens.length) itens.forEach((x) => box.append(item(x))); else box.append(el('span', 'nada', 'só o de todo dia'));
+      li.append(el('span', 'dia', rotulo), box);
+      $('cal').append(li);
+    };
+    const hojeIdx = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].indexOf(new Date().toLocaleDateString('en-US', {timeZone: TZ, weekday: 'short'}));
+    linha('Todo dia', C.todo_dia, false);
+    C.dias.forEach((d, i) => linha(d.dia, d.itens, i === hojeIdx));
   }
 })();
 </script>
