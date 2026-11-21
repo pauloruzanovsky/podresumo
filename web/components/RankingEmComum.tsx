@@ -19,6 +19,7 @@ export const CURTO: Record<string, string> = {
   "The Tim Ferriss Show": "Tim Ferriss",
   "Huberman Lab": "Huberman Lab",
   "Modern Wisdom": "Modern Wisdom",
+  "The Knowledge Project": "Knowledge Project",
 };
 export const curto = (nome: string) => CURTO[nome] ?? nome;
 

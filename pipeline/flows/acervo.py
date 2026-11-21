@@ -35,6 +35,7 @@ Uso:
 import argparse
 import json
 import os
+import re
 import sys
 from collections import Counter
 from datetime import datetime, timezone
@@ -62,9 +63,14 @@ PODCASTS = {
     "ferriss": ("Tim Ferriss", "UUznv7Vf9nBdJYvBagFdAHWw"),
     "modern": ("Modern Wisdom", "UUIaH-gZIVC432YRjNVvnyCA"),
     "huberman": ("Huberman", "UU2D2CMWXMOVWx7giW1n3LIg"),
+    "market": ("Market Makers", "UUwZwvDC6f0WhcVTG-3aBUTQ"),
+    "knowledge": ("Knowledge Project", "UULtTf_uKt0Itd0NG7txrwXA"),
 }
 MIN_MINUTOS = 45
 EXCLUIR = ["Essentials"]
+# Canal com várias séries: só entra o título que casa. O do Market Makers tem
+# Risco Brasil, Crypto Never Sleeps, Second Level...; a estante é a numerada.
+SO_TITULO = {"market": r"\|\s*Market Makers\s*#\d+\s*$"}
 
 
 def registra(tipo, **evento):
@@ -89,7 +95,8 @@ def canal(chave: str) -> list[dict]:
 
 
 def elegiveis(chave: str) -> list[dict]:
-    eps = [e for e in canal(chave) if episodio_inteiro(e, None, MIN_MINUTOS, EXCLUIR)]
+    eps = [e for e in canal(chave) if episodio_inteiro(e, None, MIN_MINUTOS, EXCLUIR)
+           and (chave not in SO_TITULO or re.search(SO_TITULO[chave], e["titulo"]))]
     return sorted(eps, key=lambda e: e["data"] or "", reverse=True)
 
 

@@ -41,6 +41,7 @@ USER_PROMPT_TEMPLATE = """Analise a transcrição abaixo de um episódio de podc
 
 REGRAS:
 - "livros" deve conter TODAS as obras explicitamente mencionadas na conversa, incluindo contos e artigos científicos citados pelo nome. Revise a transcrição inteira antes de finalizar a lista. Se nenhuma foi citada, retorne lista vazia.
+- Obra que só aparece em anúncio NÃO entra em "livros": leitura de patrocinador, kit ou promoção de editora parceira, propaganda de produto ou curso (ex: o apresentador interrompe a conversa pra anunciar "o kit do empreendedor da editora X, com os livros A, B e C", ou cita um livro dentro do texto de um patrocinador). Só entra o que alguém cita na conversa de verdade. Se a mesma obra também for comentada fora do anúncio, ela entra, com o minuto e a fala da conversa.
 - UMA obra por entrada. Se o convidado cita dois livros na mesma frase ("li Jamaica Inn e Rebecca, da du Maurier"), são DUAS entradas — nunca junte dois títulos num campo "titulo".
 - "titulo" é só o título da obra, sem subtítulo longo e sem descrição. Se você só sabe descrever o assunto ("um livro sobre a criação da Nvidia"), esse não é um título — use o título real se ele aparecer na conversa, e omita a obra se não aparecer.
 - "autor" é null quando a conversa não diz quem escreveu. Nunca escreva "Não especificado", "Não mencionado" ou variações — use null.
@@ -51,7 +52,7 @@ REGRAS:
 - "citacao_literal" é a frase que a pessoa de fato disse sobre a obra, tirada da transcrição. Uma ou duas frases, o suficiente pra fazer sentido sozinha, começando com maiúscula. A transcrição é automática e erra: corrija SÓ o que é erro evidente de reconhecimento de fala — nomes próprios e títulos grafados errado ("pelo doar" → "pelo Dumas", "NIT" → "Nietzsche", "Diab Prada" → "Diabo Veste Prada"), palavra trocada por outra de som parecido quando o contexto não deixa dúvida, pontuação. Pode cortar muletas ("né", "eh", "cara") e repetições de gagueira. NÃO troque palavras por sinônimos, não resuma, não melhore o argumento, não complete o que a pessoa não disse: tem que continuar sendo a fala dela. Se a menção estiver espalhada demais pra isolar uma frase, use null. Não invente fala que não está na transcrição.
 - "temas" são 2-4 temas DO LIVRO — do que o livro trata. Não são os temas do episódio. "A Lógica do Cisne Negro" tem temas como Risco, Incerteza e Probabilidade, mesmo que o episódio inteiro seja sobre Bitcoin.
 - "contexto" em cada obra deve ser 1-2 frases explicando COMO ela foi citada (ex: "O apresentador recomendou como leitura essencial para entender investimentos").
-- "convidados" NÃO deve incluir os hosts do podcast (ex: Bruno Perini, Malu Perini, Chris Williamson).
+- "convidados" NÃO deve incluir os hosts do podcast (ex: Bruno Perini, Malu Perini, Chris Williamson, Thiago Salomão, Shane Parrish).
 - A DESCRIÇÃO DO EPISÓDIO é a fonte preferida pra nome e apresentação dos convidados: foi escrita pelo podcast e traz a grafia certa, que a transcrição automática costuma errar. Use essa grafia em "convidados", "convidados_info", "quem_citou" e "quem". Ignore o resto dela: links, anúncios, patrocinadores e chamadas de curso não são conteúdo do episódio. Obra que aparece SÓ na descrição (ex: "autor do livro X") e não é mencionada na conversa NÃO entra em "livros" — sem fala e sem minuto, não é citação.
 - "convidados_info" tem uma entrada por nome de "convidados", na mesma ordem. "descricao" é quem a pessoa é, em uma linha (ex: "Dermatologista, criador do canal Sem Filtro"). Tire da descrição do episódio ou do que a conversa diz — não complete com o que você sabe de fora. Se nenhum dos dois apresenta a pessoa, use null.
 - "capitulos" são de 6 a 12 trechos do episódio, em ordem cronológica, cobrindo a conversa do começo ao fim. "titulo" é o assunto do trecho em poucas palavras. "timestamp" é o marcador da linha onde o assunto COMEÇA, copiado exatamente da transcrição, no formato "[HH:MM:SS]" — mesma regra do timestamp das obras: copie, não calcule nem invente.
@@ -220,7 +221,9 @@ def confere_modelo(model: str = MODELO_PADRAO):
 #       apresentação dos convidados
 #   v4: descrição do YouTube no prompt (nome e apresentação dos convidados);
 #       quem_citou vira null quando é palpite
-VERSAO_PROMPT = "v4"
+#   v5: obra citada só em anúncio de patrocinador não entra (Market Makers lia
+#       o kit de uma editora parceira; Founders citava Zero to One no anúncio)
+VERSAO_PROMPT = "v5"
 
 
 def extrator(model: str = MODELO_PADRAO) -> str:

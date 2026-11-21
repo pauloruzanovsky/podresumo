@@ -62,8 +62,9 @@ DESCADASTRO = "{{{RESEND_UNSUBSCRIBE_URL}}}"
 PODCAST = "Os Sócios Podcast"
 # Mesma regra do site (web/lib/podcasts.ts): quem apresenta fica fora do placar
 # e o livro deles não vira destaque.
-APRESENTADORES = {"Bruno Perini", "Malu Perini", "Chris Williamson", "Tim Ferriss", "Andrew Huberman"}
-PODCASTS_EM_INGLES = ["Modern Wisdom", "The Tim Ferriss Show", "Huberman Lab"]
+APRESENTADORES = {"Bruno Perini", "Malu Perini", "Chris Williamson", "Tim Ferriss", "Andrew Huberman",
+                  "Thiago Salomão", "Shane Parrish"}
+PODCASTS_EM_INGLES = ["Modern Wisdom", "The Tim Ferriss Show", "Huberman Lab", "The Knowledge Project"]
 MAX_LIVROS = 3
 # quatro podcasts dão uns 7 episódios por semana
 MAX_EPISODIOS = 8

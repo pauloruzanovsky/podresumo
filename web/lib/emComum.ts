@@ -44,7 +44,14 @@ export interface LivroEmComum {
 }
 
 // português primeiro: é a primeira coisa lida
-const ORDEM_PODCASTS = ["Os Sócios Podcast", "Modern Wisdom", "The Tim Ferriss Show", "Huberman Lab"];
+const ORDEM_PODCASTS = [
+  "Os Sócios Podcast",
+  "Market Makers",
+  "Modern Wisdom",
+  "The Tim Ferriss Show",
+  "Huberman Lab",
+  "The Knowledge Project",
+];
 const ordem = (nome: string) => {
   const i = ORDEM_PODCASTS.indexOf(nome);
   return i < 0 ? ORDEM_PODCASTS.length : i;

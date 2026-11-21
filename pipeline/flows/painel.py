@@ -403,7 +403,8 @@ def secao_acervo(log, deploys, aux) -> tuple[dict, list[dict], list[dict]]:
               "cota_em": ultima_cota and ultima_cota["at"]}
 
     progresso = []
-    nomes = {"ferriss": "The Tim Ferriss Show", "modern": "Modern Wisdom", "huberman": "Huberman Lab"}
+    nomes = {"ferriss": "The Tim Ferriss Show", "modern": "Modern Wisdom", "huberman": "Huberman Lab",
+             "market": "Market Makers", "knowledge": "The Knowledge Project"}
     for chave in acervo.PODCASTS:
         el = acervo.elegiveis(chave)
         progresso.append({"podcast": nomes[chave],
