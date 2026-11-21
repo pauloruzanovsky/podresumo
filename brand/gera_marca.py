@@ -31,13 +31,13 @@ def icone(cor_ondas):
             + desenho(cor_ondas) + '</svg>\n')
 
 
-def app(fundo, cor_ondas, escala, largura=6.4):
+def app(fundo, cor_ondas, escala, largura=6.4, canto=22):
     # centraliza o desenho (100 x 75.7) no quadrado de 100
     lado = 100 * escala
     tx, ty = (100 - lado) / 2, (100 - 75.7 * escala) / 2
     corpo = textwrap.indent(desenho(cor_ondas, largura), "  ")
     return ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" role="img" aria-label="Podlibris">\n'
-            f'  <rect width="100" height="100" rx="22" fill="{fundo}"/>\n'
+            f'  <rect width="100" height="100" rx="{canto}" fill="{fundo}"/>\n'
             f'  <g transform="translate({tx:.2f} {ty:.2f}) scale({escala})">\n'
             + corpo + '  </g>\n</svg>\n')
 
@@ -49,6 +49,9 @@ arquivos = {
     "podlibris-app-claro.svg": app(CREME, VERDE, 0.66),
     # a 16px as ondas finas somem: desenho maior e ondas mais grossas
     "podlibris-favicon.svg": app(VERDE, CREME, 0.84, largura=9),
+    # foto de perfil (Instagram, LinkedIn): a rede recorta em círculo, então o
+    # fundo vai até a borda, sem canto, e o desenho cabe dentro do círculo
+    "podlibris-perfil.svg": app(VERDE, CREME, 0.58, largura=7.4, canto=0),
 }
 for nome, svg in arquivos.items():
     with open(os.path.join(DEST, nome), "w", encoding="utf-8", newline="\n") as f:

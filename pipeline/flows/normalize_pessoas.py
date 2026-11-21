@@ -39,6 +39,27 @@ ALIASES = {
     "Natália Beauty": ["Natalia Beauty"],
     "Roberta Carbonari": ["Roberta Carbonari Muzy"],
     "Luciano Bruno": ["Dr. Luciano Bruno"],
+    # 21/11/2026: pares do relatório de pendências (fica a grafia mais usada)
+    "Alex O'Connor": ["Alex O’Connor"],
+    "Alex Marson": ["Dr. Alex Marson"],
+    "Alok Kanojia": ["Dr. Alok Kanojia (Dr. K)"],
+    "Andrew Huberman": ["Dr Andrew Huberman"],
+    "Mike Israetel": ["Dr Mike Israetel"],
+    "Rhonda Patrick": ["Dr Rhonda Patrick"],
+    "Julie Smith": ["Dr. Julie Smith"],
+    "Arthur Brooks": ["Arthur C. Brooks"],
+    "Daniel H. Pink": ["Daniel Pink"],
+    "Jordan Peterson": ["Jordan B. Peterson"],
+    "Kevin J. Tracey": ["Kevin Tracey"],
+    "Richard Reeves": ["Richard V. Reeves"],
+    "Scott H Young": ["Scott Young"],
+    "Peter C. Brown": ["Peter C Brown"],
+    "Mike Maples Jr.": ["Mike Maples, Jr."],
+    "Aleksandr Soljenítsin": ["Aleksandr Solzhenitsyn"],
+    "Baruch Spinoza": ["Baruch Espinosa"],
+    "Chip Heath e Dan Heath": ["Chip Heath, Dan Heath"],
+    "Ezra Klein e Derek Thompson": ["Ezra Klein, Derek Thompson"],
+    "Eric Kandel, Thomas Jessell e James Schwartz": ["Eric Kandel, Thomas Jessell, James Schwartz"],
 }
 
 CANONICO = {grafia: certo for certo, grafias in ALIASES.items() for grafia in grafias}
@@ -47,6 +68,16 @@ CANONICO = {grafia: certo for certo, grafias in ALIASES.items() for grafia in gr
 PESSOAS_DIFERENTES = [
     {"Rodrigo Barbosa", "Rodrigo Barros"},
     {"Neil Strauss", "Neil Howe e William Strauss"},
+    {"Adam Lane Smith", "Adam Smith"},
+    {"Christopher Booker", "Christopher Zook"},
+    {"George Bridgman", "George Friedman"},
+    {"John Keegan", "John Keenan"},
+    {"Jordan Hall", "Jordan Shallow"},
+    {"Mark Rober", "Mark Roberge"},
+    {"Michael Blevins", "Michael Levin"},
+    {"Robert Greene", "Robert Greenleaf"},
+    {"Stephen Cave", "Stephen Covey"},
+    {"Stephen Hawking", "Stephen King"},
 ]
 
 

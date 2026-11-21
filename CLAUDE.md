@@ -147,7 +147,9 @@ checks. Etapa nova do pipeline registra ali com `etapas.registra(tipo, ...)`.
   domingo e segunda também republicam no fim. Não gasta API.
 - `podlibris-post-semanal` — segunda 10h30: prepara o post de LinkedIn da
   sexta (texto no estilo do Paulo, carrossel 1080×1350 renderizado pelo
-  Chrome com `flows.posts render`), grava em `posts/<pasta>/`, marca
+  Chrome com `flows.posts render`) e a versão do Instagram (@podlibris, mesma
+  sexta à noite: `instagram/legenda.txt` e os mesmos slides com "link na bio"
+  no último), grava em `posts/<pasta>/`, marca
   "preparado" em `posts/calendario.json` e republica a página dos posts
   (https://claude.ai/artifact/9D5RAD7eHcEo1VDxENnD8c) e o painel, que mostra
   o pedido de revisar. Nunca posta. Não gasta API.

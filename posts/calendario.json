@@ -19,8 +19,16 @@
   "data": "2026-11-20",
   "titulo": "Os livros que o Bruno Perini mais cita",
   "formato": "carrossel",
-  "status": "preparado",
+  "status": "cancelado",
   "pasta": "2026-11-livros-do-perini",
-  "nota": "Ranking da página /pessoa/bruno-perini (250 livros em 217 episódios), com as falas repetidas ao longo dos anos."
+  "nota": "Não postado: o Paulo preferiu posts mais abrangentes que um focado no Bruno. Virou a série 'Um livro, quatro podcasts'."
+ },
+ {
+  "data": "2026-11-21",
+  "titulo": "Um livro, quatro podcasts nº 1: Hábitos Atômicos",
+  "formato": "carrossel",
+  "status": "publicado",
+  "pasta": "2026-11-um-livro-quatro-podcasts-01",
+  "nota": "Postado no sábado 21/11 (antecipado da sexta 27/11), com texto escrito pelo Paulo."
  }
 ]

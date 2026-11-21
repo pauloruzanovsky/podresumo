@@ -3,8 +3,9 @@ Posts do LinkedIn: calendário, carrossel e a página privada pra revisar.
 
 O Paulo posta na sexta; a rotina de segunda (podlibris-post-semanal) prepara o
 post da sexta seguinte, pra dar tempo de ele ler e ajustar. Cada post vive em
-posts/<pasta>/ (post.txt, carrossel.html, slide-N.png, carrossel.pdf) e o
-calendário em posts/calendario.json:
+posts/<pasta>/ (post.txt, carrossel.html, slide-N.png, carrossel.pdf; a versão
+do Instagram em instagram/: legenda.txt e os mesmos slides) e o calendário em
+posts/calendario.json:
 
     {"data": "AAAA-MM-DD", "titulo", "formato", "status": "preparado" |
      "publicado" | "cancelado", "pasta", "nota"}
@@ -94,6 +95,17 @@ def render(pasta: str):
     subprocess.run(comum + ["--no-pdf-header-footer", f"--print-to-pdf={pdf}", url],
                    check=True, capture_output=True, timeout=120)
     print(f"  carrossel.pdf ({n} páginas)")
+    # Instagram: os mesmos slides com ?rede=instagram, que troca o que só vale
+    # numa rede (.so-linkedin / .so-instagram: link em imagem lá não clica)
+    if "so-instagram" in texto:
+        insta = os.path.join(base, "instagram")
+        os.makedirs(insta, exist_ok=True)
+        for i in range(1, n + 1):
+            saida = os.path.join(insta, f"slide-{i}.png")
+            subprocess.run(comum + ["--window-size=1080,1350", f"--screenshot={saida}",
+                                    f"{url}?s={i}&rede=instagram"],
+                           check=True, capture_output=True, timeout=120)
+        print(f"  instagram/slide-1.png a slide-{n}.png")
 
 
 def data_br(iso: str) -> str:
@@ -160,6 +172,13 @@ def pagina():
         quando = ("Pra postar na " + data_br(alvo["data"])) if alvo["status"] == "preparado" \
             else ("Postado na " + data_br(alvo["data"]))
         pdf = f"posts\\{alvo['pasta']}\\carrossel.pdf"
+        insta = ""
+        legenda = os.path.join(base, "instagram", "legenda.txt")
+        if os.path.exists(legenda):
+            insta = (f'<p class="rotulo">Instagram (@podlibris), na mesma sexta, à noite</p>'
+                     f'<div class="post">{html.escape(open(legenda, encoding="utf-8").read().strip())}</div>'
+                     f'<p class="sub">Os slides do Instagram estão em <code>posts\\{alvo["pasta"]}\\instagram</code>: '
+                     'são os mesmos, só o último troca o endereço por "link na bio".</p>')
         detalhe = f"""
   <section>
     <p class="rotulo">{quando}</p>
@@ -167,6 +186,7 @@ def pagina():
       <button type="button" id="copiar">Copiar texto</button></div>
     <div class="post" id="texto">{html.escape(texto_post)}</div>
     {'<p class="sub">No LinkedIn, suba o PDF como documento: <code>' + pdf + '</code> na pasta do projeto. Pra mudar alguma coisa, peça pro Claude: ele ajusta o texto ou os slides e publica de novo aqui.</p><div class="slides">' + "".join(figs) + "</div>" if figs else ""}
+    {insta}
   </section>"""
 
     modelo = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "painel", "posts-modelo.html"),
