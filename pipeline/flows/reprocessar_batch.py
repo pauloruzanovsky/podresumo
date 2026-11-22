@@ -141,6 +141,26 @@ def confere_schema():
 ULTIMO_LOTE = os.path.join(
     os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "respostas", "ultimo_lote.txt"
 )
+# O lote do acervo (rotina diária) tem marcador próprio: assim ele não toma o
+# lugar do lote de domingo, que a rotina de segunda coleta por ultimo_lote.txt.
+LOTE_ACERVO = os.path.join(
+    os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "respostas", "acervo", "lote_api.txt"
+)
+MARCADORES = {"ultimo": ULTIMO_LOTE, "acervo": LOTE_ACERVO}
+
+
+def gasto_desde(data_iso: str) -> float:
+    """R$ já comprometidos desde a data: custo real dos lotes coletados mais o
+    pior caso dos enviados e ainda não coletados. É o que segura o crédito
+    mensal da API (US$ 100 do plano Max) sem passar pro cartão."""
+    evs = [e for e in etapas.eventos() if e.get("at", "") >= data_iso]
+    coletados = {e["batch_id"]: e for e in evs if e["tipo"] == "lote_coletado"}
+    total = sum(e.get("custo_brl") or 0 for e in coletados.values())
+    for e in evs:
+        if e["tipo"] == "lote_enviado" and e["batch_id"] not in coletados:
+            # lote sem pior caso gravado: R$ 1,50 por episódio, folgado
+            total += e.get("pior_brl") or 1.5 * e.get("n", 0)
+    return total
 
 
 def episodios(limite=None, podcast=None, pendentes=False, novos=False):
@@ -246,12 +266,12 @@ def cabem_no_teto(eps, teto_brl):
     if len(escolhidos) < len(eps):
         print(f"Cabem {len(escolhidos)} de {len(eps)} no teto de R$ {teto_brl:.2f}; "
               f"ficam pra próxima semana: {[e['titulo'][:40] for e in eps[len(escolhidos):]]}")
-    return escolhidos
+    return escolhidos, total
 
 
 # ──────────────────────────────────────────────────── envio ───
 
-def enviar(eps):
+def enviar(eps, marcador=ULTIMO_LOTE, pior_brl=None):
     print(f"=== ENVIANDO LOTE ({len(eps)} episódios) ===\n")
     requests = [
         # o id do episódio é o video id do YouTube
@@ -260,9 +280,11 @@ def enviar(eps):
     ]
 
     lote = client.messages.batches.create(requests=requests)
-    with open(ULTIMO_LOTE, "w", encoding="utf-8") as f:
+    os.makedirs(os.path.dirname(marcador), exist_ok=True)
+    with open(marcador, "w", encoding="utf-8") as f:
         f.write(lote.id)
-    etapas.registra("lote_enviado", batch_id=lote.id, n=len(eps), ids=[e["id"] for e in eps])
+    etapas.registra("lote_enviado", batch_id=lote.id, n=len(eps), ids=[e["id"] for e in eps],
+                    pior_brl=round(pior_brl, 2) if pior_brl is not None else None)
     print(f"batch_id: {lote.id}")
     print(f"status:   {lote.processing_status}")
     print(f"\nGuarde o batch_id. Pra buscar o resultado depois:")
@@ -285,7 +307,7 @@ def aguardar(batch_id, intervalo=60):
         time.sleep(intervalo)
 
 
-def coletar(batch_id, esperar=True):
+def coletar(batch_id, esperar=True, sem_deploy=False):
     if not esperar:
         # modo da rotina: se o lote ainda não terminou, não fica esperando
         lote = client.messages.batches.retrieve(batch_id)
@@ -348,8 +370,9 @@ def coletar(batch_id, esperar=True):
     from flows.normalize_pessoas import main as normalize_pessoas
     normalize_pessoas()
     # páginas ficam 1 dia em cache: avisa o site pra mostrar já
-    from flows.atualizar_site import main as atualizar_site
-    atualizar_site()
+    if not sem_deploy:
+        from flows.atualizar_site import main as atualizar_site
+        atualizar_site()
 
     print("\nAgora rode, nesta ordem:")
     print("  python -m flows.normalize_livros          # confira o plano")
@@ -507,9 +530,16 @@ def main():
                    help="com --enviar: mede antes e só envia se o pior caso couber no teto")
     p.add_argument("--ate-caber", action="store_true",
                    help="com --teto-brl: envia os mais recentes que cabem, em vez de nada")
+    p.add_argument("--orcamento-brl", type=float, metavar="R$",
+                   help="com --enviar: teto do total gasto desde --orcamento-desde "
+                        "(coletados + pior caso dos não coletados); o teto do envio encolhe pra caber")
+    p.add_argument("--orcamento-desde", metavar="AAAA-MM-DD",
+                   help="início da conta do --orcamento-brl (ex.: o dia em que o crédito chegou)")
+    p.add_argument("--marcador", choices=list(MARCADORES), default="ultimo",
+                   help="com --enviar: onde guardar o batch_id ('acervo' = rotina diária)")
     p.add_argument("--limite", type=int, help="processa só os N mais recentes")
     p.add_argument("--sem-deploy", action="store_true",
-                   help="com --do-assinatura: não pede deploy (a rotina de domingo pede um só no fim)")
+                   help="com --do-assinatura ou --coletar: não pede deploy")
     p.add_argument("--podcast", help='só este podcast (trecho do nome, ex.: "socios")')
     p.add_argument("--pendentes", action="store_true",
                    help=f"só os ainda não extraídos com o prompt {VERSAO_PROMPT}")
@@ -547,37 +577,56 @@ def main():
         sincrono(alvo(), gravar=args.gravar)
     elif args.coletar:
         batch_id = args.coletar
-        if batch_id == "ultimo":
-            if not os.path.exists(ULTIMO_LOTE):
-                sys.exit("Nenhum lote enviado ainda.")
-            batch_id = open(ULTIMO_LOTE, encoding="utf-8").read().strip()
-        coletar(batch_id, esperar=not args.sem_esperar)
+        if batch_id in MARCADORES:
+            if not os.path.exists(MARCADORES[batch_id]):
+                sys.exit(f"Nenhum lote '{batch_id}' esperando coleta.")
+            batch_id = open(MARCADORES[batch_id], encoding="utf-8").read().strip()
+        coletar(batch_id, esperar=not args.sem_esperar, sem_deploy=args.sem_deploy)
         # coletado: some o marcador, pra não coletar o mesmo lote de novo
-        # (vale também quando o lote foi coletado pelo id, não por "ultimo")
-        if (os.path.exists(ULTIMO_LOTE)
-                and open(ULTIMO_LOTE, encoding="utf-8").read().strip() == batch_id):
-            os.remove(ULTIMO_LOTE)
+        # (vale também quando o lote foi coletado pelo id, não pelo apelido)
+        for marcador in MARCADORES.values():
+            if (os.path.exists(marcador)
+                    and open(marcador, encoding="utf-8").read().strip() == batch_id):
+                os.remove(marcador)
     elif args.enviar:
         eps = alvo()
         if not eps:
             print("Nada pra enviar.")
             return
-        if args.teto_brl is not None and args.ate_caber:
-            eps = cabem_no_teto(eps, args.teto_brl)
+        marcador = MARCADORES[args.marcador]
+        if args.marcador != "ultimo" and os.path.exists(marcador):
+            sys.exit(f"Já há um lote '{args.marcador}' esperando coleta "
+                     f"({open(marcador, encoding='utf-8').read().strip()}): colete antes.")
+        teto = args.teto_brl
+        if args.orcamento_brl is not None:
+            if not args.orcamento_desde:
+                sys.exit("--orcamento-brl precisa de --orcamento-desde.")
+            gasto = gasto_desde(args.orcamento_desde)
+            sobra = args.orcamento_brl - gasto
+            print(f"Orçamento: R$ {gasto:.2f} comprometidos desde {args.orcamento_desde} "
+                  f"de R$ {args.orcamento_brl:.2f}; sobram R$ {sobra:.2f}.")
+            teto = sobra if teto is None else min(teto, sobra)
+            if teto <= 0:
+                print("NÃO ENVIADO: orçamento esgotado.")
+                sys.exit(2)
+        pior = None
+        if teto is not None and args.ate_caber:
+            eps, pior = cabem_no_teto(eps, teto)
             if not eps:
                 print("NÃO ENVIADO: nem o episódio mais recente cabe no teto. Precisa do ok do Paulo.")
                 sys.exit(2)
-        if args.teto_brl is not None:
+            print(f"\nDentro do teto (pior caso R$ {pior:.2f} ≤ R$ {teto:.2f}).\n")
+        elif teto is not None:
             # Gasto autorizado pelo Paulo sem aprovação caso a caso, desde que
             # caiba no teto. Mede com count_tokens (grátis) e compara o PIOR
             # caso; se passar, não envia e diz quanto seria.
             pior = estimar(eps)
-            if pior > args.teto_brl:
+            if pior > teto:
                 print(f"\nNÃO ENVIADO: pior caso R$ {pior:.2f} passa do teto de "
-                      f"R$ {args.teto_brl:.2f}. Precisa do ok do Paulo.")
+                      f"R$ {teto:.2f}. Precisa do ok do Paulo.")
                 sys.exit(2)
-            print(f"\nDentro do teto (pior caso R$ {pior:.2f} ≤ R$ {args.teto_brl:.2f}).\n")
-        enviar(eps)
+            print(f"\nDentro do teto (pior caso R$ {pior:.2f} ≤ R$ {teto:.2f}).\n")
+        enviar(eps, marcador, pior)
     else:
         estimar(alvo())
 

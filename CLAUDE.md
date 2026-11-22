@@ -102,6 +102,16 @@ checks. Etapa nova do pipeline registra ali com `etapas.registra(tipo, ...)`.
   automático até **R$ 10**. Backfill de episódios antigos ou outro podcast
   precisam de ok. Reportar o custo real depois. Cancelar lote não garante
   custo zero.
+- **Crédito do Max (desde 22/11/2026):** o plano dá US$ 100/mês de API
+  (vale pro Batch, não pro Claude Code; vence a cada ciclo, sem acumular;
+  ver em platform.claude.com → Billing → Créditos promocionais). O Paulo
+  autorizou extrair tudo pela API até esgotar: as rotinas de download (acervo)
+  e de domingo enviam com `--orcamento-brl 500 --orcamento-desde 2026-11-22`
+  (`gasto_desde()` soma o custo real coletado e o pior caso do que falta
+  coletar; ~US$ 90, pra nunca passar pro cartão). O lote do acervo usa
+  `--marcador acervo` (`respostas/acervo/lote_api.txt`), separado do
+  `ultimo_lote.txt` de domingo. Vence 08/12/2026 21h; depois as rotinas
+  voltam à assinatura. Ciclo novo = nova data em `--orcamento-desde`.
 - **Sempre o modelo mais novo:** o modelo e o preço ficam em
   `MODELO_PADRAO` e `PRECOS` (`transform/claude.py`). `confere_modelo()` para
   qualquer gasto se houver modelo mais novo da mesma família na API de modelos
@@ -127,6 +137,9 @@ checks. Etapa nova do pipeline registra ali com `etapas.registra(tipo, ...)`.
   bloqueio, abre uma leva de 5 do acervo antigo (`flows.acervo`), baixa com
   `--sem-proxy` e extrai na assinatura (`--do-assinatura --sem-deploy`). No
   domingo, nada de acervo: o IP fica livre pros episódios da semana. Não gasta API.
+  **Até 08/12/2026 (crédito do Max):** leva de 15 de manhã e 10 à noite (nada
+  no sábado à noite nem no domingo), extração pelo lote da API com
+  `--marcador acervo` e orçamento, coleta na hora com `--sem-deploy`.
 - `podlibris-lote-semanal` — domingo 21h: extrai os episódios novos dos 4
   podcasts na assinatura (um subagente Opus por episódio; teste de 03/11
   empatou com a API). O que falhar vai pro lote da API, os mais recentes que
@@ -136,7 +149,9 @@ checks. Etapa nova do pipeline registra ali com `etapas.registra(tipo, ...)`.
   deploy com extração e capas juntas (`--sem-deploy` nos dois passos, depois
   `atualizar_site --agora`) e cria o rascunho da newsletter da semana, com o
   botão de aprovar no chat da rotina: o Paulo acha o rascunho e o site
-  prontos na segunda de manhã.
+  prontos na segunda de manhã. **Até 08/12/2026 (crédito do Max):** pula a
+  assinatura, manda todos os pendentes pro lote da API com orçamento e coleta
+  ali mesmo.
 - `podlibris-newsletter-semanal` — segunda 9h: coleta o lote (a coleta já
   preenche os slugs), grava os títulos PT/EN da semana anterior e envia os dos
   livros novos (`titulos_alt`, só se a estimativa for até US$ 1), busca capas e
