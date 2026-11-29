@@ -21,6 +21,7 @@ export const PODCASTS_EM_INGLES = [
   "The Tim Ferriss Show",
   "Huberman Lab",
   "The Knowledge Project",
+  "Founders",
 ];
 
 /**
@@ -51,6 +52,7 @@ export const HOSTS: Record<string, string[]> = {
   "Huberman Lab": ["Andrew Huberman"],
   "Market Makers": ["Thiago Salomão"],
   "The Knowledge Project": ["Shane Parrish"],
+  Founders: ["David Senra"],
 };
 
 /**
@@ -71,6 +73,7 @@ export const APRESENTADORES = [
   "Andrew Huberman",
   "Thiago Salomão",
   "Shane Parrish",
+  "David Senra",
 ];
 
 /** `podcast`: a estante em questão; sem ele, a regra do site inteiro. */
@@ -103,11 +106,6 @@ export const ESTANTES_EM_BREVE: EstanteEmBreve[] = [
     nome: "Primocast",
     apresentador: "Thiago Nigro",
     capa: "https://is1-ssl.mzstatic.com/image/thumb/Podcasts211/v4/74/e6/42/74e64223-1639-a713-931f-5a824b7bb3a8/mza_7184285444775230214.jpg/600x600bb.jpg",
-  },
-  {
-    nome: "Founders",
-    apresentador: "David Senra",
-    capa: "https://is1-ssl.mzstatic.com/image/thumb/Podcasts211/v4/ed/71/4f/ed714f67-f095-a4ef-f38e-d8c02300666a/mza_11432355988627368701.jpg/600x600bb.jpg",
   },
 ];
 

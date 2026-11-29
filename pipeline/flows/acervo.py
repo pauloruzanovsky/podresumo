@@ -65,8 +65,12 @@ PODCASTS = {
     "huberman": ("Huberman", "UU2D2CMWXMOVWx7giW1n3LIg"),
     "market": ("Market Makers", "UUwZwvDC6f0WhcVTG-3aBUTQ"),
     "knowledge": ("Knowledge Project", "UULtTf_uKt0Itd0NG7txrwXA"),
+    "founders": ("Founders", "UUQ-rrUCsJLNjFdPtKq0YOfA"),
 }
 MIN_MINUTOS = 45
+# Episódio do Founders é a leitura de um livro mesmo com 30 min; abaixo disso
+# o canal só tem corte.
+MIN_MINUTOS_DE = {"founders": 30}
 EXCLUIR = ["Essentials"]
 # Canal com várias séries: só entra o título que casa. O do Market Makers tem
 # Risco Brasil, Crypto Never Sleeps, Second Level...; a estante é a numerada.
@@ -95,7 +99,8 @@ def canal(chave: str) -> list[dict]:
 
 
 def elegiveis(chave: str) -> list[dict]:
-    eps = [e for e in canal(chave) if episodio_inteiro(e, None, MIN_MINUTOS, EXCLUIR)
+    minimo = MIN_MINUTOS_DE.get(chave, MIN_MINUTOS)
+    eps = [e for e in canal(chave) if episodio_inteiro(e, None, minimo, EXCLUIR)
            and (chave not in SO_TITULO or re.search(SO_TITULO[chave], e["titulo"]))]
     return sorted(eps, key=lambda e: e["data"] or "", reverse=True)
 

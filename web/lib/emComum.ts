@@ -51,6 +51,7 @@ const ORDEM_PODCASTS = [
   "The Tim Ferriss Show",
   "Huberman Lab",
   "The Knowledge Project",
+  "Founders",
 ];
 const ordem = (nome: string) => {
   const i = ORDEM_PODCASTS.indexOf(nome);
