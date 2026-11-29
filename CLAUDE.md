@@ -261,6 +261,10 @@ checks. Etapa nova do pipeline registra ali com `etapas.registra(tipo, ...)`.
     página do livro (`MiniTeia`, sem JavaScript), "Ver na teia" na página de
     pessoa e o cartão geral (`app/teia/opengraph-image.tsx`, ~350 KB: com todos
     os fios passava de 1 MB, medir antes de pôr detalhe).
+  - Newsletter na teia: o botão ao lado da busca (só o envelope no celular)
+    abre um balão com o formulário (`<Newsletter variante="teia">`), porque a
+    teia cobre a tela e esconde o rodapé. Só em português: em `/en/graph` não
+    aparece (`t.newsletter` é null).
   - Camada criada com `renderer.createCanvas` precisa de tamanho de tela
     posto à mão (o sigma só cuida das dele): sem isso, em celular as capas
     saíam fora do lugar.

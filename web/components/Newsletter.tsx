@@ -17,12 +17,14 @@ interface CapaRecente {
  * "hero": faixa compacta logo abaixo da busca da home, com as capas dos
  *         livros mais recentes — mostra o que chega no e-mail.
  * "rodape": versão compacta, presente em todas as páginas.
+ * "teia": dentro do balão que o botão "Newsletter" abre na teia, que cobre a
+ *         tela inteira e esconde o rodapé. Sem caixa própria: o balão é a caixa.
  */
 export default function Newsletter({
   variante = "cartao",
   capas = [],
 }: {
-  variante?: "cartao" | "hero" | "rodape";
+  variante?: "cartao" | "hero" | "rodape" | "teia";
   capas?: CapaRecente[];
 }) {
   const [email, setEmail] = useState("");
@@ -55,6 +57,7 @@ export default function Newsletter({
 
   const rodape = variante === "rodape";
   const hero = variante === "hero";
+  const teia = variante === "teia";
 
   if (estado === "ok") {
     return (
@@ -62,7 +65,9 @@ export default function Newsletter({
         className={
           rodape
             ? "text-xs"
-            : hero
+            : teia
+              ? "pr-8"
+              : hero
               ? "bg-card border border-border rounded-2xl p-4 sm:p-5 text-left"
               : "bg-card border border-border rounded-2xl p-6 sm:p-7"
         }
@@ -71,7 +76,7 @@ export default function Newsletter({
           className={
             rodape
               ? "text-foreground"
-              : hero
+              : hero || teia
                 ? "font-serif text-lg font-semibold"
                 : "font-serif text-xl font-semibold"
           }
@@ -87,7 +92,7 @@ export default function Newsletter({
 
   const formulario = (
     // na faixa da home, sempre numa linha: a faixa precisa caber na primeira tela
-    <form onSubmit={enviar} className={`flex ${hero ? "flex-row" : "flex-col sm:flex-row"} gap-2`}>
+    <form onSubmit={enviar} className={`flex ${hero || teia ? "flex-row" : "flex-col sm:flex-row"} gap-2`}>
       <label className="sr-only" htmlFor={`email-${variante}`}>
         Seu e-mail
       </label>
@@ -96,10 +101,13 @@ export default function Newsletter({
         type="email"
         required
         autoComplete="email"
+        // na teia o balão abre por um toque no botão: o campo já vem pronto pra digitar
+        autoFocus={teia}
         placeholder="seu@email.com"
         value={email}
         onChange={(e) => setEmail(e.target.value)}
-        className={`flex-1 min-w-0 px-4 ${rodape ? "py-2 text-xs" : "py-2.5 text-sm"} bg-card border border-border rounded-full outline-none focus:border-foreground/30 placeholder:text-muted/50`}
+        // na teia, 16px no celular: abaixo disso o iPhone dá zoom na página ao focar
+        className={`flex-1 min-w-0 px-4 ${rodape ? "py-2 text-xs" : teia ? "py-2 text-base sm:text-sm" : "py-2.5 text-sm"} ${teia ? "bg-background focus:border-accent/60 select-text" : "bg-card focus:border-foreground/30"} border border-border rounded-full outline-none placeholder:text-muted/50`}
       />
       {/* fora da tela: só robô preenche */}
       <input
@@ -114,7 +122,7 @@ export default function Newsletter({
       <button
         type="submit"
         disabled={estado === "enviando"}
-        className={`${rodape ? "px-4 py-2 text-xs" : "px-5 py-2.5 text-sm"} bg-accent hover:bg-accent-hover text-on-accent font-semibold rounded-full transition-colors disabled:opacity-60 whitespace-nowrap`}
+        className={`${rodape ? "px-4 py-2 text-xs" : teia ? "px-4 py-2 text-sm" : "px-5 py-2.5 text-sm"} bg-accent hover:bg-accent-hover text-on-accent font-semibold rounded-full transition-colors disabled:opacity-60 whitespace-nowrap`}
       >
         {estado === "enviando" ? "Enviando…" : "Quero receber"}
       </button>
@@ -161,6 +169,20 @@ export default function Newsletter({
         </div>
         {estado === "erro" && <p className="text-sm text-erro mt-2" role="alert">{erro}</p>}
       </section>
+    );
+  }
+
+  if (teia) {
+    return (
+      <div>
+        {/* pr-8: o botão de fechar do balão fica no canto */}
+        <p className="font-serif text-lg font-semibold leading-tight pr-8">Os livros novos, toda semana</p>
+        <p className="text-xs text-muted mt-1 mb-3 leading-snug">
+          Um e-mail por semana, com a fala de quem citou e o minuto pra ouvir. Dá pra sair quando quiser.
+        </p>
+        {formulario}
+        {estado === "erro" && <p className="text-xs text-erro mt-2" role="alert">{erro}</p>}
+      </div>
     );
   }
 

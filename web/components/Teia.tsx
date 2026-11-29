@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import Compartilhar from "@/components/Compartilhar";
+import Newsletter from "@/components/Newsletter";
 import {
   ENFASE_DAS_CAPAS,
   criaMotor,
@@ -1312,6 +1313,9 @@ export default function Teia({ meta, idioma = "pt" }: { meta: MetaTeia; idioma?:
       // navegação privada pode barrar o localStorage: sem aviso, sem erro
     }
   }, []);
+  // A teia cobre a tela inteira e esconde o rodapé, onde mora a inscrição na
+  // newsletter: o botão ao lado da busca abre o mesmo formulário num balão.
+  const [newsletter, setNewsletter] = useState(false);
   const [ajuste, setAjuste] = useState(false);
   const [enfase, setEnfase] = useState(ENFASE_DAS_CAPAS);
   useEffect(() => setAjuste(new URLSearchParams(window.location.search).has("ajuste")), []);
@@ -1557,6 +1561,7 @@ export default function Teia({ meta, idioma = "pt" }: { meta: MetaTeia; idioma?:
   useEffect(() => {
     const tecla = (ev: KeyboardEvent) => {
       if (ev.key !== "Escape") return;
+      setNewsletter(false);
       if (passeio !== null) vaiPara(null);
       else if (pontasAgora.current !== null) {
         fechaCaminho();
@@ -1714,7 +1719,8 @@ export default function Teia({ meta, idioma = "pt" }: { meta: MetaTeia; idioma?:
         <>
           {/* Busca: acha livro, autor, pessoa ou episódio, voa até lá e abre o cartão */}
           <div className="absolute z-30 left-3 right-3 top-3 sm:left-4 sm:top-4 sm:right-auto sm:w-[340px]">
-            <div className="relative">
+            <div className="relative flex gap-2">
+            <div className="relative flex-1 min-w-0">
               <svg
                 className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted pointer-events-none"
                 fill="none"
@@ -1730,6 +1736,7 @@ export default function Teia({ meta, idioma = "pt" }: { meta: MetaTeia; idioma?:
                 onChange={(ev) => {
                   setBusca(ev.target.value);
                   setBuscaAberta(true);
+                  setNewsletter(false);
                 }}
                 onFocus={() => setBuscaAberta(true)}
                 placeholder={pontas !== null ? t.buscarLivro : t.buscar}
@@ -1738,6 +1745,42 @@ export default function Teia({ meta, idioma = "pt" }: { meta: MetaTeia; idioma?:
                 className="w-full h-11 pl-10 pr-4 rounded-full bg-card/90 backdrop-blur border border-border text-base sm:text-sm placeholder:text-muted outline-none focus:border-accent/60 select-text"
               />
             </div>
+              {/* Newsletter: no celular, só o envelope ao lado da busca; em tela
+                  maior, com o nome, logo depois do campo. Só em português. */}
+              {t.newsletter && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setBuscaAberta(false);
+                    setNewsletter((v) => !v);
+                  }}
+                  aria-expanded={newsletter}
+                  aria-label={t.newsletter.dica}
+                  title={t.newsletter.dica}
+                  className={`shrink-0 inline-flex items-center justify-center gap-2 h-11 w-11 sm:w-auto sm:px-4 sm:absolute sm:left-full sm:ml-2 sm:top-0 rounded-full backdrop-blur border text-[13px] font-medium whitespace-nowrap transition-colors ${
+                    newsletter
+                      ? "bg-card-hover border-accent/60 text-foreground"
+                      : "bg-card/90 border-border text-foreground/90 hover:bg-card-hover"
+                  }`}
+                >
+                  <Icone d="M4 6h16v12H4zM4 7l8 6 8-6" className="w-[18px] h-[18px] sm:w-4 sm:h-4 text-accent-light" />
+                  <span className="hidden sm:inline">{t.newsletter.botao}</span>
+                </button>
+              )}
+            </div>
+            {newsletter && t.newsletter && (
+              <div className="player-entra relative mt-2 rounded-2xl bg-card/95 backdrop-blur border border-border shadow-2xl p-4 select-text">
+                <button
+                  type="button"
+                  onClick={() => setNewsletter(false)}
+                  aria-label={t.newsletter.fechar}
+                  className="absolute right-2 top-2 grid place-items-center w-8 h-8 rounded-full text-muted hover:text-foreground hover:bg-card-hover"
+                >
+                  <Icone d={X} className="w-3.5 h-3.5" />
+                </button>
+                <Newsletter variante="teia" />
+              </div>
+            )}
             {buscaAberta && busca.trim().length >= 2 && (
               <div className="mt-2 rounded-2xl bg-card/95 backdrop-blur border border-border shadow-2xl overflow-hidden">
                 {/* um campo só; as abas restringem a um tipo (no caminho, só livro serve) */}

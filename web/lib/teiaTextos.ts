@@ -72,6 +72,10 @@ function monta(idioma: IdiomaTeia) {
       ? "For a better experience, open the graph on a bigger screen."
       : "Para uma experiência melhor, abra a teia numa tela maior.",
     fecharAviso: en ? "Dismiss" : "Dispensar o aviso",
+    /** Só em português: a newsletter é em português (o formulário é components/Newsletter). */
+    newsletter: en
+      ? null
+      : { botao: "Newsletter", dica: "Receber os livros novos por e-mail, toda semana", fechar: "Fechar" },
     aproximar: en ? "Zoom in" : "Aproximar",
     afastar: en ? "Zoom out" : "Afastar",
     verInteira: en ? "See the whole graph" : "Ver a teia inteira",
