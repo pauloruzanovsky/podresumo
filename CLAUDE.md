@@ -304,8 +304,10 @@ checks. Etapa nova do pipeline registra ali com `etapas.registra(tipo, ...)`.
     compartilhar das duas ficam em `lib/teiaCartoes.tsx`.
     - Título em inglês: `titulo_original`, senão o `titulo_alt` com cara de
       inglês, senão a lista à mão `TITULOS_EM_INGLES` (`teia.mjs`); autores
-      em `AUTORES_EM_INGLES` (Platão vira Plato). Sobram ~70 títulos em
-      português, todos citados uma vez só.
+      em `AUTORES_EM_INGLES` (Platão vira Plato). Em 29/11/2026 a lista
+      ganhou os 137 que ainda saíam em português; livro novo sem título em
+      inglês entra lá. Uns 30 já existiam no banco com o título em inglês e
+      aparecem como dois pontos de mesmo nome até a fusão em `normalize_livros`.
     - Endereços: `/en/graph/book|episode|person/<slug>`, `?author=`,
       `?path=a~b`, `?days=`, `?from=&to=`. O slug do livro sai do título em
       inglês (`atomic-habits`); o slug em português também abre.
