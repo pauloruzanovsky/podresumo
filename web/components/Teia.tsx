@@ -11,6 +11,7 @@ import {
   type MotorTeia,
   type Vizinhanca,
 } from "@/components/teia/motor";
+import { PainelAnos, PainelRankings } from "@/components/teia/Paineis";
 import { hrefPessoa, linkAmazon } from "@/lib/links";
 import { slugify } from "@/lib/slug";
 import {
@@ -1273,6 +1274,17 @@ export default function Teia({ meta, idioma = "pt" }: { meta: MetaTeia; idioma?:
   const [pontas, setPontas] = useState<number[] | null>(null);
   const pontasAgora = useRef<number[] | null>(null);
   const [passeio, setPasseio] = useState<number | null>(null);
+  // Os números em volta da teia (components/teia/Paineis) só cabem em tela
+  // larga, onde sobra espaço dos dois lados do desenho; o botão os esconde.
+  const [largo, setLargo] = useState(false);
+  const [paineis, setPaineis] = useState(true);
+  useEffect(() => {
+    const tela = window.matchMedia("(min-width: 1400px) and (min-height: 660px)");
+    const mede = () => setLargo(tela.matches);
+    mede();
+    tela.addEventListener("change", mede);
+    return () => tela.removeEventListener("change", mede);
+  }, []);
 
   const realca = useCallback((p: PontoTeia | null) => motor.current?.realca(p), []);
 
@@ -1589,6 +1601,10 @@ export default function Teia({ meta, idioma = "pt" }: { meta: MetaTeia; idioma?:
   const passo = passeio === null ? null : passos[passeio];
   // no computador o cartão ocupa a direita: a barra de baixo se centra no que sobra
   const aoLadoDoCartao = cartaoAberto ? "sm:right-[404px]" : "";
+  // os painéis saem de cena no passeio (a câmera é a atração) e o da direita
+  // cede o lugar ao cartão, que abre no mesmo canto
+  const comPaineis = pronta && largo && paineis && passeio === null;
+  const painelDaDireita = comPaineis && !cartaoAberto;
 
   return (
     <Textos.Provider value={t}>
@@ -1748,7 +1764,7 @@ export default function Teia({ meta, idioma = "pt" }: { meta: MetaTeia; idioma?:
               No meio da altura, pra não disputar o pé da tela com a barra. */}
           <div
             className={`absolute z-20 hidden sm:flex flex-col gap-1.5 top-1/2 -translate-y-1/2 transition-[right] duration-300 ${
-              cartaoAberto ? "right-[412px]" : "right-4"
+              cartaoAberto ? "right-[412px]" : painelDaDireita ? "right-[364px]" : "right-4"
             }`}
           >
             {[
@@ -1763,6 +1779,16 @@ export default function Teia({ meta, idioma = "pt" }: { meta: MetaTeia; idioma?:
                   motor.current?.recentra();
                 },
               },
+              // só existe onde os painéis cabem
+              ...(largo
+                ? [
+                    {
+                      rotulo: paineis ? t.paineis.esconder : t.paineis.mostrar,
+                      d: "M5 20V10M12 20V4M19 20v-7",
+                      acao: () => setPaineis((v) => !v),
+                    },
+                  ]
+                : []),
             ].map((b) => (
               <button
                 key={b.rotulo}
@@ -1776,6 +1802,40 @@ export default function Teia({ meta, idioma = "pt" }: { meta: MetaTeia; idioma?:
               </button>
             ))}
           </div>
+
+          {/* Os números em volta da teia: o acervo por ano à esquerda, os mais
+              citados à direita. Os dois acompanham o filtro da legenda. */}
+          {comPaineis && (
+            <PainelAnos
+              grafo={base.grafo}
+              viz={base.viz}
+              filtro={filtro}
+              t={t}
+              escolheAno={(ano) => {
+                fechaCaminho();
+                setBarraDoTempo(true);
+                setTocou(true);
+                escolhePeriodo({ de: `${ano}-01-01`, ate: `${ano}-12-31` < hoje() ? `${ano}-12-31` : hoje() });
+              }}
+              className="player-entra absolute z-10 left-4 top-[76px] w-[300px]"
+            />
+          )}
+          {painelDaDireita && (
+            <PainelRankings
+              grafo={base.grafo}
+              viz={base.viz}
+              filtro={filtro}
+              t={t}
+              abre={(e) => {
+                // como na busca: abrir um ponto solta o filtro da legenda
+                setFiltro(null);
+                if (pontas === null) fechaPeriodo();
+                toca(e);
+              }}
+              realca={realca}
+              className="player-entra absolute z-20 right-4 top-4 w-[332px] max-h-[calc(100%-2rem)]"
+            />
+          )}
 
           {/* Enquanto ninguém tocou em nada: o que é isto e o que fazer */}
           {livre && !tocou && (

@@ -264,6 +264,13 @@ checks. Etapa nova do pipeline registra ali com `etapas.registra(tipo, ...)`.
   - Camada criada com `renderer.createCanvas` precisa de tamanho de tela
     posto à mão (o sigma só cuida das dele): sem isso, em celular as capas
     saíam fora do lugar.
+  - Números em volta, só em tela larga (1400×660 ou mais;
+    `components/teia/Paineis.tsx`): à direita os mais citados (livros,
+    autores, convidados), à esquerda o tamanho do acervo e as citações por
+    ano (tocar num ano abre o período). Acompanham o filtro da legenda e saem
+    de cena no passeio; o cartão abre no lugar do ranking. Um botão junto do
+    zoom esconde os dois. No ranking por podcast o livro do apresentador não
+    conta no programa dele (`grafo.casa`).
   - **Em inglês: `/en/graph`** (desde 29/11/2026, a única parte do site em
     inglês; nasceu pro post no Twitter). A mesma tela (`<Teia idioma="en">`)
     com outro grafo: `teia.mjs` gera as duas variantes, e a em inglês só tem

@@ -323,13 +323,14 @@ function monta(d, assinatura, variante) {
     if (i === undefined) {
       i = livros.length;
       idxLivro.set(c.livro_id, i);
-      livros.push({ l: livroPorId.get(c.livro_id), eps: [], fora: 0, mascara: 0, citacoes: [] });
+      livros.push({ l: livroPorId.get(c.livro_id), eps: [], fora: 0, mascara: 0, casa: 0, citacoes: [] });
     }
     const livro = livros[i];
     const ep = eps[j];
     livro.eps.push(j);
     livro.mascara |= 1 << ep.pod;
     if (!livroDaCasa(livro.l.autor, nomes[ep.pod])) livro.fora += 1;
+    else livro.casa |= 1 << ep.pod;
     livro.citacoes.push([j, c]);
     ep.livros.push(i);
     arestas.push([i, j, c.timestamp_seg ?? -1, pessoa(c.quem_citou)]);
@@ -471,6 +472,9 @@ function monta(d, assinatura, variante) {
     // de pessoas; -1 sem nome), em sequência
     fios: arestas.flat(),
     pessoas,
+    // livro → os podcasts (bits) em que ele é "da casa": o ranking por podcast
+    // dos painéis não conta o livro do apresentador no programa dele
+    casa: Object.fromEntries(livros.flatMap((livro, i) => (livro.casa ? [[i, livro.casa]] : []))),
   };
 
   mkdirSync(falas, { recursive: true });

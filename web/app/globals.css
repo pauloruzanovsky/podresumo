@@ -447,6 +447,14 @@ body:has([data-teia]) > main {
 body:has([data-teia]) > footer {
   display: none;
 }
+/* No celular o menu não comporta mais um item, e na teia entra o "EN"
+   (components/LinkIngles). Quem cede o lugar é o botão de tema: a teia é
+   sempre escura, ali ele só mudaria a cor do próprio menu. */
+@media (max-width: 639px) {
+  body:has([data-teia]) [data-tema-do-topo] {
+    display: none;
+  }
+}
 
 /* Passeio da teia: a barra que enche até a próxima parada (components/Teia). */
 @keyframes teia-passo {

@@ -52,6 +52,8 @@ export interface GrafoTeia {
   fios: number[];
   /** Quem citou algum livro e os convidados dos episódios. */
   pessoas: string[];
+  /** Livro (índice) → os podcasts (bits) em que ele é do apresentador: lá a citação não conta em ranking. */
+  casa?: Record<number, number>;
 }
 
 /** Quantos números cada fio ocupa em `GrafoTeia.fios`. */

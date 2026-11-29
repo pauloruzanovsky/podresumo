@@ -13,6 +13,7 @@ import LinkLogo from "@/components/LinkLogo";
 import TrocaTema, { SCRIPT_TEMA } from "@/components/TrocaTema";
 import PlayerTrecho from "@/components/PlayerTrecho";
 import PorIdioma from "@/components/PorIdioma";
+import LinkIngles from "@/components/LinkIngles";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -111,6 +112,7 @@ export default function RootLayout({
               >
                 Teia
               </Link>
+              <LinkIngles />
               {/* A busca só existia na home. Um campo inteiro aqui não cabe no
                   celular: a lupa abre a página de busca, com o campo em foco. */}
               <Link
@@ -123,7 +125,10 @@ export default function RootLayout({
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
                 </svg>
               </Link>
-              <TrocaTema />
+              {/* na teia, no celular, some pra caber o "EN" (app/globals.css) */}
+              <span data-tema-do-topo className="contents">
+                <TrocaTema />
+              </span>
             </nav>
               }
             />

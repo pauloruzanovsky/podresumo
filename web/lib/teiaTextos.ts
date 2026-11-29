@@ -259,6 +259,36 @@ function monta(idioma: IdiomaTeia) {
         : "Agora é com você: aproxime, toque num ponto ou busque um livro, um autor ou uma pessoa.",
     },
 
+    // ------------------------------------------------------------ os números em volta (tela larga)
+    paineis: {
+      mostrar: en ? "Show the stats" : "Mostrar os números",
+      esconder: en ? "Hide the stats" : "Esconder os números",
+      maisCitados: en ? "Most mentioned" : "Mais citados",
+      abas: en ? { l: "Books", a: "Authors", p: "Guests" } : { l: "Livros", a: "Autores", p: "Convidados" },
+      /** O que o número de cada linha conta. */
+      medida: en
+        ? {
+            l: "Episodes that mentioned it, outside the author's own podcast",
+            a: "Mentions of their books, combined",
+            p: "Different books they mentioned",
+          }
+        : {
+            l: "Episódios que citaram, fora do podcast do autor",
+            a: "Citações dos livros, somadas",
+            p: "Livros diferentes que a pessoa citou",
+          },
+      em: (podcast: string) => (en ? `on ${podcast}` : `em ${podcast}`),
+      nasPontes: en ? "only books on more than one podcast" : "só livros em mais de um podcast",
+      vazio: en ? "Nothing here." : "Nada por aqui.",
+      livros: en ? "books" : "livros",
+      episodios: en ? "episodes" : "episódios",
+      citacoes: en ? "mentions" : "citações",
+      porAno: en ? "Mentions by year" : "Citações por ano",
+      porAnoDica: en ? "Tap a year to see only that year" : "Toque num ano pra ver só ele",
+      doAno: (ano: number, c: number, e: number) =>
+        en ? `${ano}: ${n(c)} mentions in ${n(e)} episodes` : `${ano}: ${n(c)} citações em ${n(e)} episódios`,
+    },
+
     // ------------------------------------------------------------ título e cartão de compartilhar
     pagina: {
       rotulo: en ? "The graph" : "A teia",
