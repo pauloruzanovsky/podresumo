@@ -20,6 +20,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${SITE_URL}/`, changeFrequency: "daily", priority: 1 },
     { url: `${SITE_URL}/livros-em-comum`, changeFrequency: "weekly", priority: 0.9 },
     { url: `${SITE_URL}/teia`, changeFrequency: "weekly", priority: 0.9 },
+    // a teia em inglês, só com os podcasts em inglês
+    { url: `${SITE_URL}/en/graph`, changeFrequency: "weekly", priority: 0.9 },
   ];
 
   const [livrosRes, episodiosRes, podcastsRes] = await Promise.all([

@@ -264,11 +264,39 @@ checks. Etapa nova do pipeline registra ali com `etapas.registra(tipo, ...)`.
   - Camada criada com `renderer.createCanvas` precisa de tamanho de tela
     posto à mão (o sigma só cuida das dele): sem isso, em celular as capas
     saíam fora do lugar.
+  - **Em inglês: `/en/graph`** (desde 29/11/2026, a única parte do site em
+    inglês; nasceu pro post no Twitter). A mesma tela (`<Teia idioma="en">`)
+    com outro grafo: `teia.mjs` gera as duas variantes, e a em inglês só tem
+    os 5 podcasts de `PODCASTS_EM_INGLES`, com desenho próprio, em
+    `public/teia/en/` e `retrato/teia-en-*.json`. Nenhuma frase mora no
+    componente: todas vêm de `lib/teiaTextos.ts` (PT e EN lado a lado; texto
+    novo entra lá nas duas línguas). Título, descrição e cartões de
+    compartilhar das duas ficam em `lib/teiaCartoes.tsx`.
+    - Título em inglês: `titulo_original`, senão o `titulo_alt` com cara de
+      inglês, senão a lista à mão `TITULOS_EM_INGLES` (`teia.mjs`); autores
+      em `AUTORES_EM_INGLES` (Platão vira Plato). Sobram ~70 títulos em
+      português, todos citados uma vez só.
+    - Endereços: `/en/graph/book|episode|person/<slug>`, `?author=`,
+      `?path=a~b`, `?days=`, `?from=&to=`. O slug do livro sai do título em
+      inglês (`atomic-habits`); o slug em português também abre.
+    - Capas: `scripts/capas-en.json` (comitado) sobrepõe a capa do banco, que
+      é a da edição brasileira. `node scripts/capas-en.mjs` procura na Open
+      Library as que faltam (grátis, à mão, depois de `teia.mjs`).
+    - Os cartões não levam às páginas de livro, episódio e pessoa (são em
+      português): o botão do episódio abre o YouTube e o do autor busca na
+      Amazon. Comprar vai pra amazon.com, com `NEXT_PUBLIC_AMAZON_TAG_US`
+      quando existir (sem ela o link funciona, mas não paga comissão).
+    - O menu do topo troca por `PorIdioma` (tudo sob `/en` é inglês) e
+      `LinguaDaPagina` acerta o `lang` do `<html>`. O passeio em inglês não
+      tem a parada do Os Sócios, que não está nesse grafo.
 - Newsletter: inscrição em `/api/inscrever` manda o link assinado
   (`lib/confirmacao.ts`); o contato só entra no segmento do Resend pelo botão de
   `/confirmar`. Precisa de `RESEND_API_KEY`, `RESEND_SEGMENT_ID` e
   `NEWSLETTER_SEGREDO`.
 - Afiliado Amazon: `NEXT_PUBLIC_AMAZON_TAG` na Vercel (`AMAZON_TAG` no
-  pipeline, pra newsletter).
+  pipeline, pra newsletter). A loja dos EUA é outra conta (Amazon Associates
+  US) e outra variável, `NEXT_PUBLIC_AMAZON_TAG_US`: com ela aparece o segundo
+  botão nas páginas de livro citado em inglês e os links de `/en/graph` passam
+  a pagar. Em 29/11/2026 ainda não existia.
 - O dev server às vezes serve CSS velho: parar, apagar `web/.next/dev` e subir
   de novo.

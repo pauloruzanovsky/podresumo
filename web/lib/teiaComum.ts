@@ -30,8 +30,12 @@ export interface MetaTeia {
   podcasts: PodcastDaTeia[];
 }
 
-/** x, y, título, autor, slug, capa, episódios, citações de fora da casa, podcasts (bits) */
-export type LivroDaTeia = [number, number, string, string | 0, string, string | 0, number, number, number];
+/**
+ * x, y, título, autor, slug, capa, episódios, citações de fora da casa,
+ * podcasts (bits). Na teia em inglês o título, o autor e o slug são os em
+ * inglês, e há um 10º campo: o slug da página do livro, que é em português.
+ */
+export type LivroDaTeia = [number, number, string, string | 0, string, string | 0, number, number, number, string?];
 /** x, y, título, slug, id do YouTube, podcast, data, convidados (índices de `pessoas`) */
 export type EpisodioDaTeia = [number, number, string, string, string, number, string | 0, number[]];
 /** episódio, minuto (s; -1 sem), quem, texto, é fala literal?, é recomendação? */

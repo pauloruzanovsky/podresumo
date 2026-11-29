@@ -12,6 +12,7 @@ import { IconePodlibris } from "@/components/Logo";
 import LinkLogo from "@/components/LinkLogo";
 import TrocaTema, { SCRIPT_TEMA } from "@/components/TrocaTema";
 import PlayerTrecho from "@/components/PlayerTrecho";
+import PorIdioma from "@/components/PorIdioma";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -77,7 +78,23 @@ export default function RootLayout({
               <span className="font-serif text-xl font-bold tracking-tight">{SITE_NAME}</span>
             </LinkLogo>
             {/* "Descobrir" apontava pro mesmo lugar que o logo. Episódios só
-                existia no rodapé. */}
+                existia no rodapé. Nas páginas em inglês (/en/...) o menu é
+                outro: as estantes e a busca são em português, então só há o
+                caminho de volta pra versão brasileira. */}
+            <PorIdioma
+              en={
+                <nav className="flex items-center">
+                  <Link
+                    href="/teia"
+                    hrefLang="pt-BR"
+                    lang="pt-BR"
+                    className="px-3 py-1.5 rounded-lg text-[13px] font-medium text-muted hover:text-foreground transition-colors"
+                  >
+                    Português
+                  </Link>
+                </nav>
+              }
+              pt={
             <nav className="flex items-center sm:gap-1">
               <MenuEstantes />
               <Link
@@ -108,6 +125,8 @@ export default function RootLayout({
               </Link>
               <TrocaTema />
             </nav>
+              }
+            />
           </div>
         </header>
 
@@ -138,6 +157,9 @@ export default function RootLayout({
               </Link>
               <Link href="/teia" className="hover:text-foreground transition-colors">
                 Teia
+              </Link>
+              <Link href="/en/graph" hrefLang="en" lang="en" className="hover:text-foreground transition-colors">
+                English
               </Link>
             </nav>
           </div>

@@ -1,5 +1,6 @@
 "use client";
 
+import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { formatTimestamp } from "@/lib/tempo";
 
@@ -46,6 +47,8 @@ function lerTrecho(a: HTMLAnchorElement): Trecho | null {
 
 export default function PlayerTrecho() {
   const [trecho, setTrecho] = useState<Trecho | null>(null);
+  // o player é do site inteiro; nas páginas em inglês (/en/...) ele fala inglês
+  const en = usePathname().startsWith("/en");
 
   useEffect(() => {
     function aoClicar(ev: MouseEvent) {
@@ -75,7 +78,7 @@ export default function PlayerTrecho() {
   return (
     <div
       role="dialog"
-      aria-label="Trecho do episódio"
+      aria-label={en ? "Episode clip" : "Trecho do episódio"}
       className="player-entra fixed z-[60] inset-x-0 bottom-0 sm:inset-x-auto sm:right-6 sm:bottom-6 sm:w-[400px] bg-card border border-border sm:rounded-2xl rounded-t-2xl shadow-[0_20px_60px_-15px_rgba(0,0,0,0.45)] overflow-hidden"
     >
       <div className="flex items-start gap-3 px-4 pt-3 pb-2.5">
@@ -84,7 +87,9 @@ export default function PlayerTrecho() {
           <span className="relative inline-flex h-2 w-2 rounded-full bg-chart" />
         </span>
         <div className="min-w-0 flex-1">
-          <p className="text-[11px] text-muted tabular-nums">Tocando a partir de {formatTimestamp(trecho.inicio)}</p>
+          <p className="text-[11px] text-muted tabular-nums">
+            {en ? "Playing from" : "Tocando a partir de"} {formatTimestamp(trecho.inicio)}
+          </p>
           <p className="text-sm font-medium leading-snug line-clamp-2">{trecho.titulo.replace(/^“|”$/g, "")}</p>
         </div>
         <a
@@ -100,7 +105,7 @@ export default function PlayerTrecho() {
         <button
           type="button"
           onClick={() => setTrecho(null)}
-          aria-label="Fechar o player"
+          aria-label={en ? "Close the player" : "Fechar o player"}
           className="shrink-0 grid place-items-center w-7 h-7 -mr-1 rounded-full text-muted hover:text-foreground hover:bg-card-hover"
         >
           <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">

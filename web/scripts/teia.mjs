@@ -13,6 +13,11 @@
  *   retrato/teia-previa.json      a mesma prévia, pro cartão de WhatsApp
  *   retrato/teia-grafo.json       o grafo de novo, pros cartões de um ponto só
  *
+ * Tudo isso sai duas vezes: a teia do site e a versão em inglês (/en/graph),
+ * que só tem os podcasts em inglês, com desenho próprio, títulos em inglês e
+ * endereço de livro tirado do título em inglês. A segunda vai pra
+ * public/teia/en/ e retrato/teia-en-*.json.
+ *
  * Um ponto por livro (tipo "livro", com citação em podcast visível) e um por
  * episódio que citou algum; um fio por citação. Cor por podcast; livro citado
  * em 2 podcasts ou mais é "ponte" e fica dourado. O tamanho do livro conta só
@@ -35,8 +40,18 @@ import { PODCASTS_EM_INGLES, PODCASTS_OCULTOS, livroDaCasa } from "../lib/casa.m
 const RAIZ = join(dirname(fileURLToPath(import.meta.url)), "..");
 const RETRATO = join(RAIZ, "retrato", "dados.json");
 const PUBLICO = join(RAIZ, "public", "teia");
-const FALAS = join(PUBLICO, "falas");
 const META = join(RAIZ, "retrato", "teia-meta.json");
+/** Capas da edição em inglês, por slug do livro (scripts/capas-en.mjs grava, à mão). */
+const CAPAS_EN = join(RAIZ, "scripts", "capas-en.json");
+
+/**
+ * As duas teias. `chave` entra no nome dos arquivos; a em inglês fica só com
+ * os podcasts de `PODCASTS_EM_INGLES`.
+ */
+const VARIANTES = [
+  { chave: "", ingles: false },
+  { chave: "en", ingles: true },
+];
 
 /** Em quantos arquivos as falas se dividem (livro i fica em i % FATIAS). */
 const FATIAS = 64;
@@ -97,32 +112,168 @@ function capaCurta(url) {
   return url;
 }
 
+// ------------------------------------------------------------ em inglês
+
+/**
+ * O título em inglês de um livro. O pipeline (flows/titulos_alt) guarda o
+ * inglês em `titulo_original` quando o livro passou a usar o título da edição
+ * brasileira; nos fundidos à mão ele fica solto em `titulo_alt`, sem dizer a
+ * língua, e aí a escolha é pelas palavras: título com cara de português troca
+ * pelo alternativo com cara de inglês. Os poucos sem alternativa que aparecem
+ * mais de uma vez estão em TITULOS_EM_INGLES.
+ */
+const PALAVRAS_PT = new Set(
+  "o os um uma de da do dos das e em na nos nas para por que com como sem sobre é não seu sua meu minha ao às à ou mais quem".split(" ")
+);
+const PALAVRAS_EN = new Set(
+  "the of and to in on for with how why what your you my is an at from by not or who when are it be we our this that".split(" ")
+);
+function parecePortugues(titulo) {
+  let pt = /[ãõçáéíóúâêôà]/i.test(titulo) ? 2 : 0;
+  let en = 0;
+  for (const palavra of titulo.toLowerCase().split(/[^a-zà-ú']+/)) {
+    if (PALAVRAS_PT.has(palavra)) pt += 1;
+    if (PALAVRAS_EN.has(palavra)) en += 1;
+  }
+  return pt > en;
+}
+const TITULOS_EM_INGLES = {
+  Alcorão: "The Quran",
+  Gênesis: "Genesis",
+  Torá: "The Torah",
+  Êxodo: "Exodus",
+  Deuteronômio: "Deuteronomy",
+  Isaías: "Isaiah",
+  "Evangelho de João": "Gospel of John",
+  "Evangelho de Tomé": "Gospel of Thomas",
+  "Cânone Páli": "Pāli Canon",
+  "Júlio César": "Julius Caesar",
+  "Alegoria da Caverna": "Allegory of the Cave",
+  "Arquipélago Gulag": "The Gulag Archipelago",
+  "O Corcunda de Notre-Dame": "The Hunchback of Notre-Dame",
+  "A Lebre e a Tartaruga": "The Tortoise and the Hare",
+  "Fábulas de Esopo": "Aesop's Fables",
+  "Matéria Médica": "De Materia Medica",
+  "O que é a Vida?": "What Is Life?",
+  "Doutrina das Cores": "Theory of Colours",
+  "Deus, um Delírio": "The God Delusion",
+  "A Vontade de Poder": "The Will to Power",
+  "A Mandrágora": "The Mandrake",
+  "A Ética Protestante e o Espírito do Capitalismo": "The Protestant Ethic and the Spirit of Capitalism",
+  "Das Revoluções das Esferas Celestes": "On the Revolutions of the Heavenly Spheres",
+  // sem palavra que denuncie a língua: o alternativo existe, mas não dá pra saber qual é qual
+  "A Psicologia Financeira": "The Psychology of Money",
+  "Quatro Mil Semanas": "Four Thousand Weeks",
+  "A Odisseia": "The Odyssey",
+  "A Grande Aposta": "The Big Short",
+  Ulisses: "Ulysses",
+  Eclesiastes: "Ecclesiastes",
+  Tribos: "Tribes",
+  "A Mente Moralista": "The Righteous Mind",
+  Talmude: "Talmud",
+  "A Estrada": "The Road",
+  Posicionamento: "Positioning",
+  Discursos: "Discourses",
+  "Ricardo III": "Richard III",
+  Utilitarismo: "Utilitarianism",
+  "Paz a Cada Passo": "Peace Is Every Step",
+  "A Floresta Sombria": "The Dark Forest",
+  Ortodoxia: "Orthodoxy",
+  "No Limite": "On the Edge",
+  "No Ar Rarefeito": "Into Thin Air",
+  Colapso: "Collapse",
+  Infiel: "Infidel",
+};
+function tituloEmIngles(l) {
+  if (l.titulo_original) return l.titulo_original;
+  if (TITULOS_EM_INGLES[l.titulo]) return TITULOS_EM_INGLES[l.titulo];
+  if (!parecePortugues(l.titulo)) return l.titulo;
+  const alternativo = (l.titulo_alt ?? []).find(
+    (t) => !parecePortugues(t) && t.toLowerCase() !== l.titulo.toLowerCase()
+  );
+  return alternativo ?? l.titulo;
+}
+
+/**
+ * Autor com o nome que se usa em inglês: flows/normalize_pessoas unifica na
+ * grafia brasileira (Platão, Sêneca), e "Fulano e Beltrano" vira "and".
+ */
+const AUTORES_EM_INGLES = {
+  Sêneca: "Seneca",
+  "Marco Aurélio": "Marcus Aurelius",
+  Platão: "Plato",
+  Aristóteles: "Aristotle",
+  Homero: "Homer",
+  Epicteto: "Epictetus",
+  Esopo: "Aesop",
+  Plutarco: "Plutarch",
+  Tucídides: "Thucydides",
+  Euclides: "Euclid",
+  Virgílio: "Virgil",
+  "Tito Lívio": "Livy",
+  Aristófanes: "Aristophanes",
+  Boécio: "Boethius",
+  Dioscórides: "Dioscorides",
+  "Júlio César": "Julius Caesar",
+  Salomão: "Solomon",
+  "Paulo de Tarso": "Paul the Apostle",
+  "Santo Agostinho": "Augustine of Hippo",
+  "Tomás de Aquino": "Thomas Aquinas",
+  "Anselmo de Cantuária": "Anselm of Canterbury",
+  "Erasmo de Roterdã": "Erasmus",
+  "Procópio de Cesareia": "Procopius",
+  "Nicolau Maquiavel": "Niccolò Machiavelli",
+  "Nicolau Copérnico": "Nicolaus Copernicus",
+  "Liev Tolstói": "Leo Tolstoy",
+  "Fiódor Dostoiévski": "Fyodor Dostoevsky",
+  "Aleksandr Soljenítsin": "Aleksandr Solzhenitsyn",
+  "Irmãos Grimm": "Brothers Grimm",
+};
+function autorEmIngles(autor) {
+  if (!autor) return autor;
+  return AUTORES_EM_INGLES[autor] ?? autor.replace(/ e /g, " and ");
+}
+
 const corta = (texto, max) =>
   texto.length > max ? texto.slice(0, max - 1).trimEnd() + "…" : texto;
 
 function main() {
   if (!existsSync(RETRATO)) throw new Error("falta retrato/dados.json (rode scripts/retrato.mjs)");
-  const inicio = Date.now();
   const d = JSON.parse(readFileSync(RETRATO, "utf8"));
 
   const assinatura = createHash("sha256")
     .update(d.versao ?? d.gerado_em ?? "")
     .update(readFileSync(fileURLToPath(import.meta.url)))
     .update(readFileSync(join(RAIZ, "lib", "casa.mjs")))
+    .update(existsSync(CAPAS_EN) ? readFileSync(CAPAS_EN) : "")
     .digest("hex")
     .slice(0, 16);
-  if (!process.argv.includes("--forcar") && existsSync(META) && existsSync(join(PUBLICO, "grafo.json"))) {
+  const prontas = VARIANTES.every((v) => existsSync(join(PUBLICO, v.chave, "grafo.json")));
+  if (!process.argv.includes("--forcar") && existsSync(META) && prontas) {
     if (JSON.parse(readFileSync(META, "utf8")).assinatura === assinatura) {
       console.log("  teia: retrato e script iguais aos da última vez; mantida");
       return;
     }
   }
 
+  rmSync(PUBLICO, { recursive: true, force: true });
+  for (const variante of VARIANTES) monta(d, assinatura, variante);
+}
+
+/** Uma teia inteira: grafo, layout e arquivos. */
+function monta(d, assinatura, variante) {
+  const inicio = Date.now();
+  const publico = join(PUBLICO, variante.chave);
+  const falas = join(publico, "falas");
+  const retrato = (nome) => join(RAIZ, "retrato", `teia-${variante.chave ? variante.chave + "-" : ""}${nome}.json`);
+
   // ------------------------------------------------------------ o grafo
   const nomePodcast = new Map(d.podcasts.map((p) => [p.id, p.nome]));
+  const entra = (nome) =>
+    !PODCASTS_OCULTOS.includes(nome) && (!variante.ingles || PODCASTS_EM_INGLES.includes(nome));
   const episodioPorId = new Map(
     d.episodes
-      .filter((e) => e.status === "done" && !PODCASTS_OCULTOS.includes(nomePodcast.get(e.podcast_id)))
+      .filter((e) => e.status === "done" && entra(nomePodcast.get(e.podcast_id)))
       .map((e) => [e.id, e])
   );
   const livroPorId = new Map(d.livros.filter((l) => l.tipo === "livro").map((l) => [l.id, l]));
@@ -188,6 +339,31 @@ function main() {
     for (; m; m >>= 1) n += m & 1;
     return n;
   };
+
+  // Na versão em inglês o livro aparece com o título e o autor em inglês, e o
+  // endereço dele sai desse título (/en/graph/book/atomic-habits). O mais
+  // citado fica com o endereço limpo; homônimo ganha o autor ou um número.
+  const titulo = (livro) => (variante.ingles ? tituloEmIngles(livro.l) : livro.l.titulo);
+  const autor = (livro) => (variante.ingles ? autorEmIngles(livro.l.autor) : livro.l.autor) || 0;
+  const slugDoLivro = livros.map((livro) => livro.l.slug || livro.l.id);
+  // a capa do banco é a da edição brasileira quando há uma: em inglês, a de capas-en.json
+  const capasEn = variante.ingles && existsSync(CAPAS_EN) ? JSON.parse(readFileSync(CAPAS_EN, "utf8")) : {};
+  const capa = (livro) => capasEn[livro.l.slug || livro.l.id] || capaCurta(livro.l.capa_url);
+  if (variante.ingles) {
+    const usados = new Set();
+    const ordem = livros
+      .map((_, i) => i)
+      .sort((a, b) => livros[b].fora - livros[a].fora || livros[b].eps.length - livros[a].eps.length || a - b);
+    for (const i of ordem) {
+      // sem o apóstrofo: "mans-search-for-meaning", não "man-s-search-for-meaning"
+      const base = slug(titulo(livros[i]).replace(/['’]/g, "")) || slugDoLivro[i];
+      const comAutor = autor(livros[i]) ? `${base}-${slug(autor(livros[i]))}` : base;
+      let s = !usados.has(base) ? base : comAutor;
+      for (let n = 2; usados.has(s); n++) s = `${comAutor}-${n}`;
+      usados.add(s);
+      slugDoLivro[i] = s;
+    }
+  }
 
   // ------------------------------------------------------------ o layout
   // Cada podcast nasce num ponto do círculo e os livros, perto dos episódios
@@ -269,15 +445,17 @@ function main() {
     fatias: FATIAS,
     podcasts,
     // [x, y, título, autor, slug, capa, episódios, citações de fora da casa, podcasts (bits)]
+    // e, na versão em inglês, o slug da página do livro (que é em português)
     livros: livros.map((livro, i) => [
       ...pos(`l${i}`, QUADRO),
-      livro.l.titulo,
-      livro.l.autor || 0,
-      livro.l.slug || livro.l.id,
-      capaCurta(livro.l.capa_url),
+      titulo(livro),
+      autor(livro),
+      slugDoLivro[i],
+      capa(livro),
       livro.eps.length,
       livro.fora,
       livro.mascara,
+      ...(variante.ingles ? [livro.l.slug || livro.l.id] : []),
     ]),
     // [x, y, título, slug, id do YouTube, podcast, data, convidados (índices de pessoas)]
     eps: eps.map((ep, j) => [
@@ -295,11 +473,10 @@ function main() {
     pessoas,
   };
 
-  rmSync(PUBLICO, { recursive: true, force: true });
-  mkdirSync(FALAS, { recursive: true });
-  writeFileSync(join(PUBLICO, "grafo.json"), JSON.stringify(grafo));
+  mkdirSync(falas, { recursive: true });
+  writeFileSync(join(publico, "grafo.json"), JSON.stringify(grafo));
   // a mesma coisa pro servidor: os cartões de WhatsApp de um ponto (lib/teia.ts)
-  writeFileSync(join(RAIZ, "retrato", "teia-grafo.json"), JSON.stringify(grafo));
+  writeFileSync(retrato("grafo"), JSON.stringify(grafo));
 
   // a fala de cada citação, por livro: [episódio, minuto, quem, texto, é literal?, é recomendação?]
   const fatias = Array.from({ length: FATIAS }, () => ({}));
@@ -313,7 +490,7 @@ function main() {
       c.natureza === "recomenda" ? 1 : 0,
     ]);
   });
-  fatias.forEach((f, k) => writeFileSync(join(FALAS, `${k}.json`), JSON.stringify(f)));
+  fatias.forEach((f, k) => writeFileSync(join(falas, `${k}.json`), JSON.stringify(f)));
 
   // prévia: [x, y, cor, raio×10] por ponto, episódios primeiro. Cor: índice do
   // podcast; +16 se for livro; 15 é a ponte.
@@ -331,14 +508,14 @@ function main() {
     fios: arestas.flatMap(([i, j]) => [i, j]),
     // as capas dos livros mais citados, do maior pro menor: [livro, capa]
     capas: livros
-      .map((livro, i) => ({ i, fora: livro.fora, capa: capaCurta(livro.l.capa_url) }))
+      .map((livro, i) => ({ i, fora: livro.fora, capa: capa(livro) }))
       .filter((c) => c.capa)
       .sort((a, b) => b.fora - a.fora)
       .slice(0, CAPAS_DA_PREVIA)
       .flatMap((c) => [c.i, c.capa]),
   };
-  writeFileSync(join(PUBLICO, "previa.json"), JSON.stringify(previa));
-  writeFileSync(join(RAIZ, "retrato", "teia-previa.json"), JSON.stringify(previa));
+  writeFileSync(join(publico, "previa.json"), JSON.stringify(previa));
+  writeFileSync(retrato("previa"), JSON.stringify(previa));
 
   const meta = {
     assinatura,
@@ -349,11 +526,11 @@ function main() {
     pontes: livros.filter((l) => bits(l.mascara) > 1).length,
     podcasts,
   };
-  writeFileSync(META, JSON.stringify(meta));
+  writeFileSync(retrato("meta"), JSON.stringify(meta));
 
   const kb = (JSON.stringify(grafo).length / 1024).toFixed(0);
   console.log(
-    `  teia: ${meta.livros} livros, ${meta.episodios} episódios, ${meta.citacoes} fios, ` +
+    `  teia${variante.chave ? ` (${variante.chave})` : ""}: ${meta.livros} livros, ${meta.episodios} episódios, ${meta.citacoes} fios, ` +
       `${meta.pontes} pontes, grafo de ${kb} KB, em ${((Date.now() - inicio) / 1000).toFixed(0)} s`
   );
 }

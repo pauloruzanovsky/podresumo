@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import Compartilhar from "@/components/Compartilhar";
 import {
   criaMotor,
@@ -25,6 +25,7 @@ import {
   type MetaTeia,
   type PontoTeia,
 } from "@/lib/teiaComum";
+import { textosTeia, type IdiomaTeia, type TextosTeia } from "@/lib/teiaTextos";
 import { formatTimestamp } from "@/lib/tempo";
 
 /**
@@ -48,23 +49,18 @@ import { formatTimestamp } from "@/lib/tempo";
  * próprio: app/teia/[tipo]/[slug]), /teia?autor=, ?caminho=a~b, ?dias=7 e
  * ?desde=&ate=. Este componente mora no layout (app/teia/layout.tsx) e lê o
  * endereço ao montar.
+ *
+ * A mesma tela serve a versão em inglês (/en/graph, `idioma="en"`), que tem
+ * grafo próprio, só com os podcasts em inglês. Nenhuma frase mora aqui: todas
+ * vêm de lib/teiaTextos, pelo contexto `Textos`.
  */
 
-const numero = (n: number) => n.toLocaleString("pt-BR");
-const plural = (n: number, um: string, varios: string) => `${numero(n)} ${n === 1 ? um : varios}`;
+const Textos = createContext<TextosTeia>(textosTeia("pt"));
+const useTextos = () => useContext(Textos);
 
 /** Na legenda e nos cartões cabe pouco: "The Tim Ferriss Show" vira "Tim Ferriss". */
 function nomeCurto(nome: string) {
   return nome.replace(/^The /, "").replace(/ (Podcast|Show)$/, "");
-}
-
-function dataCurta(data: string | 0) {
-  if (!data) return null;
-  return new Date(`${data}T12:00:00`).toLocaleDateString("pt-BR", {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-  });
 }
 
 const linkMinuto = (video: string, seg: number) => `https://www.youtube.com/watch?v=${video}&t=${seg}s`;
@@ -92,12 +88,6 @@ interface Periodo {
   dias?: number;
 }
 
-const ATALHOS = [
-  { dias: 7, nome: "7 dias" },
-  { dias: 30, nome: "30 dias" },
-  { dias: 365, nome: "12 meses" },
-];
-
 function dia(d: Date) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
@@ -106,11 +96,6 @@ function ultimosDias(dias: number): Periodo {
   const de = new Date();
   de.setDate(de.getDate() - dias);
   return { de: dia(de), ate: hoje(), dias };
-}
-
-/** "2021-03-31" → "mar. de 2021", o mostrador da animação. */
-function mesPorExtenso(data: string) {
-  return new Date(`${data.slice(0, 7)}-15T12:00:00`).toLocaleDateString("pt-BR", { month: "short", year: "numeric" });
 }
 
 // ------------------------------------------------------------------ índice
@@ -299,25 +284,29 @@ function chaveDe(e: EscolhaTeia) {
 }
 
 /** O endereço do que está aberto (o que o botão de compartilhar manda). */
-function enderecoDe(e: EscolhaTeia, g: GrafoTeia) {
-  if (e.tipo === "l") return `/teia/livro/${g.livros[e.i][4]}`;
-  if (e.tipo === "e") return `/teia/episodio/${g.eps[e.i][3]}`;
-  if (e.tipo === "p") return `/teia/pessoa/${slugify(g.pessoas[e.i])}`;
-  if (e.tipo === "c") return `/teia?caminho=${g.livros[e.de][4]}~${g.livros[e.para][4]}`;
-  return `/teia?autor=${encodeURIComponent((e as { nome: string }).nome)}`;
+function enderecoDe(e: EscolhaTeia, g: GrafoTeia, { rota }: TextosTeia) {
+  if (e.tipo === "l") return `${rota.base}/${rota.livro}/${g.livros[e.i][4]}`;
+  if (e.tipo === "e") return `${rota.base}/${rota.episodio}/${g.eps[e.i][3]}`;
+  if (e.tipo === "p") return `${rota.base}/${rota.pessoa}/${slugify(g.pessoas[e.i])}`;
+  if (e.tipo === "c") return `${rota.base}?${rota.caminho}=${g.livros[e.de][4]}~${g.livros[e.para][4]}`;
+  return `${rota.base}?${rota.autor}=${encodeURIComponent((e as { nome: string }).nome)}`;
 }
 
 /** O que o endereço pede pra abrir: um ponto, um grupo ou um período. */
-function leEndereco({ grafo: g, indice }: Base): { escolha: EscolhaTeia | null; periodo: Periodo | null } {
+function leEndereco(
+  { grafo: g, indice }: Base,
+  { rota }: TextosTeia
+): { escolha: EscolhaTeia | null; periodo: Periodo | null } {
   const q = new URLSearchParams(window.location.search);
-  const [, , tipo, slugDoCaminho] = window.location.pathname.split("/");
+  const [, tipo, slugDoCaminho] = window.location.pathname.slice(rota.base.length).split("/");
   const slug = slugDoCaminho ? decodeURIComponent(slugDoCaminho) : null;
-  const livro = tipo === "livro" ? slug : q.get("livro");
-  const episodio = tipo === "episodio" ? slug : q.get("episodio");
-  const pessoa = tipo === "pessoa" ? slug : q.get("pessoa");
-  const autor = q.get("autor");
-  const caminho = q.get("caminho")?.split("~");
-  const acha = (s: string) => g.livros.findIndex((l) => l[4] === s);
+  const livro = tipo === rota.livro ? slug : q.get(rota.livro);
+  const episodio = tipo === rota.episodio ? slug : q.get(rota.episodio);
+  const pessoa = tipo === rota.pessoa ? slug : q.get(rota.pessoa);
+  const autor = q.get(rota.autor);
+  const caminho = q.get(rota.caminho)?.split("~");
+  // na teia em inglês o endereço em português do livro (10º campo) também abre
+  const acha = (s: string) => g.livros.findIndex((l) => l[4] === s || l[9] === s);
 
   let escolha: EscolhaTeia | null = null;
   if (livro) {
@@ -337,11 +326,11 @@ function leEndereco({ grafo: g, indice }: Base): { escolha: EscolhaTeia | null; 
   }
 
   let periodo: Periodo | null = null;
-  const dias = Number(q.get("dias"));
+  const dias = Number(q.get(rota.dias));
   const data = /^\d{4}-\d{2}-\d{2}$/;
   if (dias > 0 && dias <= 3660) periodo = ultimosDias(Math.round(dias));
-  else if (data.test(q.get("desde") ?? "") || data.test(q.get("ate") ?? ""))
-    periodo = { de: q.get("desde") || INICIO, ate: q.get("ate") || hoje() };
+  else if (data.test(q.get(rota.desde) ?? "") || data.test(q.get(rota.ate) ?? ""))
+    periodo = { de: q.get(rota.desde) || INICIO, ate: q.get(rota.ate) || hoje() };
   return { escolha, periodo };
 }
 
@@ -492,15 +481,24 @@ function Acoes({
   caminho,
   titulo,
 }: {
-  children: React.ReactNode;
+  /** O botão principal; pode faltar. */
+  children?: React.ReactNode;
   /** O endereço desta vista: tem cartão de WhatsApp próprio (app/teia/[tipo]/[slug]). */
   caminho: string;
   titulo: string;
 }) {
+  const t = useTextos();
   return (
     <div className="flex items-center gap-2 mt-4">
       {children}
-      <Compartilhar caminho={caminho} titulo={titulo} rotulo="Compartilhar esta vista da teia" />
+      {/* sem botão principal (a versão em inglês não tem página de pessoa), o de compartilhar ganha nome */}
+      <Compartilhar
+        caminho={caminho}
+        titulo={titulo}
+        rotulo={t.compartilhar}
+        copiado={t.linkCopiado}
+        texto={children ? undefined : t.compartilhar}
+      />
     </div>
   );
 }
@@ -513,9 +511,12 @@ function CartaoLivro({
   escolhe,
   realca,
 }: PropsCartao & { viz: Vizinhanca; i: number; falas: FalaDaTeia[] | null }) {
+  const t = useTextos();
   const l = grafo.livros[i];
   const capa = urlDaCapa(l[5]);
   const podcasts = grafo.podcasts.filter((_, k) => l[8] & (1 << k));
+  // a página do livro é em português: na teia em inglês o endereço dela é o 10º campo
+  const paginaDoLivro = `/livro/${l[9] ?? l[4]}`;
   const juntos = useMemo(() => citadosJunto(i, grafo, viz, 5), [i, grafo, viz]);
   const { lugar, empate } = posicoes(grafo);
 
@@ -544,36 +545,31 @@ function CartaoLivro({
           />
         )}
         <div className="min-w-0">
-          <p className={ROTULO}>Livro</p>
+          <p className={ROTULO}>{t.livro}</p>
           <h2 className="font-serif text-xl font-semibold leading-tight mt-1">{l[2]}</h2>
           {l[3] !== 0 && (
             <button
               type="button"
               onClick={() => escolhe({ tipo: "a", nome: l[3] as string })}
-              title="Ver os livros deste autor na teia"
+              title={t.verAutor}
               className="text-sm text-muted hover:text-accent-light underline decoration-border underline-offset-4 mt-1 text-left transition-colors"
             >
               {l[3]}
             </button>
           )}
           <p className="text-xs text-muted mt-2.5 leading-relaxed">
-            <span className="font-semibold text-foreground">{plural(l[6], "episódio", "episódios")}</span>
+            <span className="font-semibold text-foreground">{t.eps(l[6])}</span>
             {podcasts.length > 1 && ` · ${podcasts.length} podcasts`}
           </p>
           {l[7] > 0 ? (
-            <p
-              className="text-xs text-muted mt-1 leading-relaxed"
-              title="Lugar entre os livros da teia, pelo número de episódios em que foi citado. Citação do autor no próprio podcast não conta."
-            >
-              <span className="font-semibold text-accent-light">{numero(lugar[i])}º</span> de{" "}
-              {numero(grafo.livros.length)} livros mais citados
-              {empate[i] > 0 && `, empatado com ${numero(empate[i])}`}
-              {l[7] < l[6] && ` (contam os ${numero(l[7])} de fora do podcast do autor)`}
+            <p className="text-xs text-muted mt-1 leading-relaxed" title={t.lugarExplica}>
+              <span className="font-semibold text-accent-light">{t.lugar(lugar[i])}</span>{" "}
+              {t.deMaisCitados(grafo.livros.length)}
+              {empate[i] > 0 && t.empatado(empate[i])}
+              {l[7] < l[6] && t.contamDeFora(l[7])}
             </p>
           ) : (
-            <p className="text-xs text-muted mt-1 leading-relaxed">
-              Fora do ranking: só foi citado no podcast do próprio autor
-            </p>
+            <p className="text-xs text-muted mt-1 leading-relaxed">{t.foraDoRanking}</p>
           )}
           <div className="flex flex-wrap gap-1 mt-1.5">
             {podcasts.map((p) => (
@@ -586,24 +582,27 @@ function CartaoLivro({
       </div>
 
       {/* Comprar é o botão cheio, como na página do livro: é o que paga o site */}
-      <Acoes caminho={enderecoDe({ tipo: "l", i }, grafo)} titulo={`${l[2]} na teia do Podlibris`}>
+      <Acoes caminho={enderecoDe({ tipo: "l", i }, grafo, t)} titulo={t.naTeia(l[2])}>
         <a
-          href={linkAmazon({ titulo: l[2], autor: l[3] || null })}
+          href={linkAmazon({ titulo: l[2], autor: l[3] || null }, t.loja)}
           target="_blank"
           rel="noopener noreferrer sponsored"
           className={`${CHEIO} flex-1`}
         >
-          Comprar na Amazon
+          {t.comprar}
           <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 17L17 7M9 7h8v8" />
           </svg>
         </a>
       </Acoes>
-      <Link href={`/livro/${l[4]}`} className={`${VAZADO} w-full mt-2`}>
-        Abrir a página do livro
-      </Link>
+      {t.abrirLivro && (
+        <Link href={paginaDoLivro} className={`${VAZADO} w-full mt-2`}>
+          {t.abrirLivro}
+        </Link>
+      )}
+      {t.afiliado && <p className="text-[11px] text-muted leading-snug mt-2.5">{t.afiliado}</p>}
 
-      {!falas && <p className="text-sm text-muted mt-6">Buscando as falas…</p>}
+      {!falas && <p className="text-sm text-muted mt-6">{t.buscandoFalas}</p>}
 
       {destaque && (
         <figure
@@ -631,7 +630,7 @@ function CartaoLivro({
               video={grafo.eps[destaque[0]][4]}
               seg={destaque[1]}
               titulo={`${l[2]}${destaque[2] ? ` — ${destaque[2]}` : ""}`}
-              rotulo="Ouvir"
+              rotulo={t.ouvir}
             />
           </figcaption>
         </figure>
@@ -639,7 +638,7 @@ function CartaoLivro({
 
       {juntos.length > 0 && (
         <>
-          <h3 className={TITULO_LISTA}>Citados nas mesmas conversas</h3>
+          <h3 className={TITULO_LISTA}>{t.citadosJunto}</h3>
           <div className="grid grid-cols-5 gap-2 mt-2.5">
             {juntos.map((k) => (
               <button
@@ -663,7 +662,7 @@ function CartaoLivro({
 
       {resto && resto.length > 0 && (
         <>
-          <h3 className={TITULO_LISTA}>{destaque ? "Outras citações" : "O que disseram"}</h3>
+          <h3 className={TITULO_LISTA}>{destaque ? t.outrasCitacoes : t.oQueDisseram}</h3>
           <ul className="mt-1">
             {resto.slice(0, MAX_LINHAS).map(([j, seg, quem, texto, literal]) => {
               const e = grafo.eps[j];
@@ -698,8 +697,8 @@ function CartaoLivro({
             })}
           </ul>
           {resto.length > MAX_LINHAS && (
-            <Link href={`/livro/${l[4]}`} className="block text-sm text-accent-light hover:underline mt-3">
-              Ver as {numero(resto.length + 1)} citações na página do livro
+            <Link href={paginaDoLivro} className="block text-sm text-accent-light hover:underline mt-3">
+              {t.verCitacoesDoLivro(resto.length + 1)}
             </Link>
           )}
         </>
@@ -709,6 +708,7 @@ function CartaoLivro({
 }
 
 function CartaoEpisodio({ grafo, viz, j, escolhe, realca }: PropsCartao & { viz: Vizinhanca; j: number }) {
+  const t = useTextos();
   const e = grafo.eps[j];
   const p = grafo.podcasts[e[5]];
   // na ordem em que apareceram na conversa
@@ -727,7 +727,7 @@ function CartaoEpisodio({ grafo, viz, j, escolhe, realca }: PropsCartao & { viz:
       <p className={`flex items-center gap-2 mt-4 ${ROTULO}`}>
         <Bolinha cor={p.cor} />
         {nomeCurto(p.nome)}
-        {dataCurta(e[6]) && <span className="font-normal normal-case tracking-normal">· {dataCurta(e[6])}</span>}
+        {t.dataCurta(e[6]) && <span className="font-normal normal-case tracking-normal">· {t.dataCurta(e[6])}</span>}
       </p>
       <h2 className="font-serif text-lg font-semibold leading-snug mt-1.5">{e[2]}</h2>
       {e[7].length > 0 && (
@@ -737,7 +737,7 @@ function CartaoEpisodio({ grafo, viz, j, escolhe, realca }: PropsCartao & { viz:
               key={quem}
               type="button"
               onClick={() => escolhe({ tipo: "p", i: quem })}
-              title="Ver o que esta pessoa citou na teia"
+              title={t.verPessoa}
               className="hover:text-accent-light underline decoration-border underline-offset-4 transition-colors"
             >
               {grafo.pessoas[quem]}
@@ -746,13 +746,25 @@ function CartaoEpisodio({ grafo, viz, j, escolhe, realca }: PropsCartao & { viz:
         </p>
       )}
 
-      <Acoes caminho={enderecoDe({ tipo: "e", i: j }, grafo)} titulo={`${e[2]} na teia do Podlibris`}>
-        <Link href={`/episodio/${e[3]}`} className={`${CHEIO} flex-1`}>
-          Abrir a página do episódio
-        </Link>
+      <Acoes caminho={enderecoDe({ tipo: "e", i: j }, grafo, t)} titulo={t.naTeia(e[2])}>
+        {t.idioma === "en" ? (
+          // a página do episódio é em português: em inglês o botão leva ao vídeo
+          <a
+            href={`https://www.youtube.com/watch?v=${e[4]}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className={`${CHEIO} flex-1`}
+          >
+            {t.abrirEpisodio}
+          </a>
+        ) : (
+          <Link href={`/episodio/${e[3]}`} className={`${CHEIO} flex-1`}>
+            {t.abrirEpisodio}
+          </Link>
+        )}
       </Acoes>
 
-      <h3 className={TITULO_LISTA}>{plural(livros.length, "livro citado", "livros citados")}</h3>
+      <h3 className={TITULO_LISTA}>{t.livrosCitados(livros.length)}</h3>
       <ul className="mt-1">
         {livros.map(([i, seg]) => (
           <LinhaLivro key={i} grafo={grafo} i={i} escolhe={escolhe} realca={realca}>
@@ -765,35 +777,46 @@ function CartaoEpisodio({ grafo, viz, j, escolhe, realca }: PropsCartao & { viz:
 }
 
 function CartaoAutor({ grafo, autor, escolhe, realca }: PropsCartao & { autor: Autor }) {
+  const t = useTextos();
   const livros = useMemo(
     () => [...autor.livros].sort((a, b) => grafo.livros[b][6] - grafo.livros[a][6]),
     [autor, grafo]
   );
   return (
     <>
-      <p className={ROTULO}>Autor</p>
+      <p className={ROTULO}>{t.autor}</p>
       <h2 className="font-serif text-2xl font-semibold leading-tight mt-1">{autor.nome}</h2>
       <p className="text-sm text-muted mt-3">
-        <span className="font-semibold text-foreground">{plural(livros.length, "livro", "livros")}</span> na
-        teia, com {plural(autor.citacoes, "citação", "citações")} somadas.
+        <span className="font-semibold text-foreground">{t.livros(livros.length)}</span>
+        {t.autorResumo(autor.citacoes)}
       </p>
-      <Acoes
-        caminho={enderecoDe({ tipo: "a", nome: autor.nome }, grafo)}
-        titulo={`Os livros de ${autor.nome} na teia do Podlibris`}
-      >
-        <Link href={`/busca?q=${encodeURIComponent(autor.nome)}`} className={`${CHEIO} flex-1`}>
-          Buscar no site
-        </Link>
+      <Acoes caminho={enderecoDe({ tipo: "a", nome: autor.nome }, grafo, t)} titulo={t.livrosDe(autor.nome)}>
+        {t.idioma === "en" ? (
+          // a busca do site é em português: em inglês o botão procura o autor na Amazon
+          <a
+            href={linkAmazon({ titulo: autor.nome }, t.loja)}
+            target="_blank"
+            rel="noopener noreferrer sponsored"
+            className={`${CHEIO} flex-1`}
+          >
+            {t.buscarAutor}
+          </a>
+        ) : (
+          <Link href={`/busca?q=${encodeURIComponent(autor.nome)}`} className={`${CHEIO} flex-1`}>
+            {t.buscarAutor}
+          </Link>
+        )}
       </Acoes>
+      {t.afiliado && <p className="text-[11px] text-muted leading-snug mt-2.5">{t.afiliado}</p>}
 
-      <h3 className={TITULO_LISTA}>Os livros</h3>
+      <h3 className={TITULO_LISTA}>{t.osLivros}</h3>
       <ul className="mt-1">
         {livros.slice(0, MAX_LINHAS).map((i) => (
           <LinhaLivro
             key={i}
             grafo={grafo}
             i={i}
-            detalhe={plural(grafo.livros[i][6], "episódio", "episódios")}
+            detalhe={t.eps(grafo.livros[i][6])}
             escolhe={escolhe}
             realca={realca}
           />
@@ -804,6 +827,8 @@ function CartaoAutor({ grafo, autor, escolhe, realca }: PropsCartao & { autor: A
 }
 
 function CartaoPessoa({ grafo, pessoa, escolhe, realca }: PropsCartao & { pessoa: Pessoa }) {
+  const t = useTextos();
+  const abrirPagina = t.abrirPessoa(pessoa.nome.split(" ")[0]);
   // as citações mais recentes primeiro
   const citou = useMemo(
     () =>
@@ -817,29 +842,30 @@ function CartaoPessoa({ grafo, pessoa, escolhe, realca }: PropsCartao & { pessoa
 
   return (
     <>
-      <p className={ROTULO}>Pessoa</p>
+      <p className={ROTULO}>{t.pessoa}</p>
       <h2 className="font-serif text-2xl font-semibold leading-tight mt-1">{pessoa.nome}</h2>
       <p className="text-sm text-muted mt-3 leading-relaxed">
         {livros > 0 ? (
           <>
-            Citou <span className="font-semibold text-foreground">{plural(livros, "livro", "livros")}</span> em{" "}
-            {plural(epsComCitacao, "episódio", "episódios")}.
+            {t.citou} <span className="font-semibold text-foreground">{t.livros(livros)}</span> {t.em}{" "}
+            {t.eps(epsComCitacao)}.
           </>
         ) : (
-          "Não citou livro nos episódios da teia."
+          t.naoCitou
         )}
-        {pessoa.participou.length > 0 &&
-          ` Participou de ${plural(pessoa.participou.length, "episódio", "episódios")} como convidado.`}
+        {pessoa.participou.length > 0 && t.participou(pessoa.participou.length)}
       </p>
-      <Acoes caminho={enderecoDe({ tipo: "p", i: pessoa.i }, grafo)} titulo={`A teia de ${pessoa.nome} no Podlibris`}>
-        <Link href={hrefPessoa(pessoa.nome)} className={`${CHEIO} flex-1`}>
-          Abrir a página de {pessoa.nome.split(" ")[0]}
-        </Link>
+      <Acoes caminho={enderecoDe({ tipo: "p", i: pessoa.i }, grafo, t)} titulo={t.teiaDe(pessoa.nome)}>
+        {abrirPagina && (
+          <Link href={hrefPessoa(pessoa.nome)} className={`${CHEIO} flex-1`}>
+            {abrirPagina}
+          </Link>
+        )}
       </Acoes>
 
       {citou.length > 0 && (
         <>
-          <h3 className={TITULO_LISTA}>O que citou</h3>
+          <h3 className={TITULO_LISTA}>{t.oQueCitou}</h3>
           <ul className="mt-1">
             {citou.slice(0, MAX_LINHAS).map(([i, j, seg]) => (
               <LinhaLivro
@@ -856,7 +882,7 @@ function CartaoPessoa({ grafo, pessoa, escolhe, realca }: PropsCartao & { pessoa
           </ul>
           {citou.length > MAX_LINHAS && (
             <Link href={hrefPessoa(pessoa.nome)} className="block text-sm text-accent-light hover:underline mt-3">
-              Ver as {numero(citou.length)} citações na página de {pessoa.nome}
+              {t.verCitacoesDaPessoa(citou.length, pessoa.nome)}
             </Link>
           )}
         </>
@@ -864,7 +890,7 @@ function CartaoPessoa({ grafo, pessoa, escolhe, realca }: PropsCartao & { pessoa
 
       {citou.length === 0 && pessoa.participou.length > 0 && (
         <>
-          <h3 className={TITULO_LISTA}>Episódios de que participou</h3>
+          <h3 className={TITULO_LISTA}>{t.epsParticipou}</h3>
           <ul className="mt-1">
             {pessoa.participou.map((j) => (
               <LinhaEpisodio key={j} grafo={grafo} j={j} escolhe={escolhe} realca={realca} />
@@ -885,36 +911,30 @@ function CartaoCaminho({
   escolhe,
   realca,
 }: PropsCartao & { viz: Vizinhanca; de: number; para: number }) {
+  const t = useTextos();
   const passos = useMemo(() => caminhoEntre(de, para, viz), [de, para, viz]);
   const minuto = (livro: number, ep: number) => viz.livrosDoEp[ep].find(([i]) => i === livro)?.[1] ?? -1;
   const saltos = passos ? (passos.length - 1) / 2 : 0;
 
   return (
     <>
-      <p className={ROTULO}>Caminho</p>
+      <p className={ROTULO}>{t.caminho}</p>
       <h2 className="font-serif text-xl font-semibold leading-tight mt-1">
-        De {grafo.livros[de][2]} a {grafo.livros[para][2]}
+        {t.deA(grafo.livros[de][2], grafo.livros[para][2])}
       </h2>
       {!passos ? (
-        <p className="text-sm text-muted mt-3 leading-relaxed">
-          Não há caminho: os dois estão em ilhas separadas da teia. Nenhuma sequência de episódios liga um ao
-          outro.
-        </p>
+        <p className="text-sm text-muted mt-3 leading-relaxed">{t.semCaminho}</p>
       ) : (
         <>
           <p className="text-sm text-muted mt-3 leading-relaxed">
-            {saltos === 0
-              ? "É o mesmo livro."
-              : saltos === 1
-                ? "Foram citados no mesmo episódio."
-                : `${saltos} episódios de distância: cada episódio abaixo cita o livro de cima e o de baixo.`}
+            {saltos === 0 ? t.mesmoLivro : saltos === 1 ? t.mesmoEpisodio : t.saltos(saltos)}
           </p>
           <Acoes
-            caminho={enderecoDe({ tipo: "c", de, para }, grafo)}
-            titulo={`De ${grafo.livros[de][2]} a ${grafo.livros[para][2]}, na teia do Podlibris`}
+            caminho={enderecoDe({ tipo: "c", de, para }, grafo, t)}
+            titulo={t.naTeia(t.deA(grafo.livros[de][2], grafo.livros[para][2]))}
           >
             <button type="button" onClick={() => escolhe({ tipo: "c", de: para, para: de })} className={`${VAZADO} flex-1`}>
-              Inverter o caminho
+              {t.inverter}
             </button>
           </Acoes>
           <ol className="mt-5">
@@ -976,10 +996,9 @@ function contaPeriodo(p: Periodo, g: GrafoTeia, viz: Vizinhanca) {
   return { eps, livros, porPodcast: porPodcast.map((s) => s.size) };
 }
 
-function nomeDoPeriodo(p: Periodo) {
-  if (p.dias) return p.dias === 365 ? "nos últimos 12 meses" : `nos últimos ${p.dias} dias`;
-  const de = p.de === INICIO ? null : dataCurta(p.de);
-  return de ? `de ${de} a ${dataCurta(p.ate)}` : `até ${dataCurta(p.ate)}`;
+function nomeDoPeriodo(p: Periodo, t: TextosTeia) {
+  if (p.dias) return t.ultimosDias(p.dias);
+  return t.entreDatas(p.de === INICIO ? null : t.dataCurta(p.de), t.dataCurta(p.ate));
 }
 
 function CartaoPeriodo({
@@ -990,6 +1009,7 @@ function CartaoPeriodo({
   escolhe,
   realca,
 }: PropsCartao & { periodo: Periodo; livros: Map<number, number>; eps: number }) {
+  const t = useTextos();
   // os mais citados no período primeiro; no empate, os mais citados da teia
   const lista = useMemo(
     () => [...livros.entries()].sort((a, b) => b[1] - a[1] || grafo.livros[b[0]][6] - grafo.livros[a[0]][6]),
@@ -997,26 +1017,24 @@ function CartaoPeriodo({
   );
   return (
     <>
-      <p className={ROTULO}>Período</p>
+      <p className={ROTULO}>{t.periodoRotulo}</p>
       <h2 className="font-serif text-xl font-semibold leading-tight mt-1">
-        {plural(lista.length, "livro citado", "livros citados")} {nomeDoPeriodo(periodo)}
+        {t.livrosCitados(lista.length)} {nomeDoPeriodo(periodo, t)}
       </h2>
-      <p className="text-sm text-muted mt-3">
-        Em {plural(eps, "episódio lançado", "episódios lançados")} no período.
-      </p>
+      <p className="text-sm text-muted mt-3">{t.emEpsLancados(eps)}</p>
       <ul className="mt-4">
         {lista.slice(0, 80).map(([i, vezes]) => (
           <LinhaLivro
             key={i}
             grafo={grafo}
             i={i}
-            detalhe={`${grafo.livros[i][3] || "Livro"}${vezes > 1 ? ` · ${vezes} episódios no período` : ""}`}
+            detalhe={`${grafo.livros[i][3] || t.livro}${vezes > 1 ? t.epsNoPeriodo(vezes) : ""}`}
             escolhe={escolhe}
             realca={realca}
           />
         ))}
       </ul>
-      {lista.length > 80 && <p className="text-xs text-muted mt-3">E mais {numero(lista.length - 80)} na teia.</p>}
+      {lista.length > 80 && <p className="text-xs text-muted mt-3">{t.eMais(lista.length - 80)}</p>}
     </>
   );
 }
@@ -1039,19 +1057,19 @@ interface Passo {
  * roteiro não envelhece. "Mais citado" conta só citação de fora da casa, como
  * o tamanho dos pontos: senão o Tim Ferriss ganhava tudo citando a si mesmo.
  */
-function montaPasseio(base: Base, meta: MetaTeia): Passo[] {
+function montaPasseio(base: Base, meta: MetaTeia, t: TextosTeia): Passo[] {
   const { grafo: g, viz, indice } = base;
   const doPodcast = (k: number) =>
     g.eps.flatMap((e, j): PontoTeia[] => (e[5] === k ? [{ tipo: "e", i: j }] : []));
   const passos: Passo[] = [
     {
-      texto: `Cada ponto é um livro ou um episódio. Cada fio, uma citação: ${numero(meta.citacoes)} ao todo, em ${meta.podcasts.length} podcasts.`,
+      texto: t.passos.abertura(meta.citacoes, meta.podcasts.length),
     },
   ];
 
   const livro = g.livros.reduce((m, l, i) => (l[7] > g.livros[m][7] ? i : m), 0);
   passos.push({
-    texto: `O livro mais citado: ${g.livros[livro][2]}, em ${g.livros[livro][6]} episódios de ${bits(g.livros[livro][8])} podcasts.`,
+    texto: t.passos.livro(g.livros[livro][2], g.livros[livro][6], bits(g.livros[livro][8])),
     foco: { tipo: "l", i: livro },
     abrir: { tipo: "l", i: livro },
   });
@@ -1062,7 +1080,7 @@ function montaPasseio(base: Base, meta: MetaTeia): Passo[] {
   if (autor) {
     const escolha: EscolhaTeia = { tipo: "a", nome: autor[0] };
     passos.push({
-      texto: `O autor mais citado: ${autor[0]}, com ${plural(indice.autorPorNome.get(autor[0])?.livros.length ?? 0, "livro", "livros")} na teia e ${numero(autor[1])} citações.`,
+      texto: t.passos.autor(autor[0], indice.autorPorNome.get(autor[0])?.livros.length ?? 0, autor[1]),
       grupo: grupoDe(escolha, base) ?? undefined,
       abrir: escolha,
     });
@@ -1070,7 +1088,7 @@ function montaPasseio(base: Base, meta: MetaTeia): Passo[] {
 
   const maior = g.podcasts.reduce((m, p, k) => (p.livros > g.podcasts[m].livros ? k : m), 0);
   passos.push({
-    texto: `Cada cor é um podcast. O que mais cita é o ${nomeCurto(g.podcasts[maior].nome)}: ${numero(g.podcasts[maior].livros)} livros em ${numero(g.podcasts[maior].episodios)} episódios.`,
+    texto: t.passos.podcast(nomeCurto(g.podcasts[maior].nome), g.podcasts[maior].livros, g.podcasts[maior].episodios),
     filtro: maior,
     voa: doPodcast(maior),
   });
@@ -1085,8 +1103,8 @@ function montaPasseio(base: Base, meta: MetaTeia): Passo[] {
     const preferido = [...vezes.entries()].sort((a, b) => b[1] - a[1])[0];
     passos.push({
       texto:
-        `E esta nuvem é o Os Sócios: ${numero(g.podcasts[socios].livros)} livros em ${numero(g.podcasts[socios].episodios)} episódios.` +
-        (preferido ? ` O mais citado por lá: ${g.livros[preferido[0]][2]}, em ${preferido[1]} episódios.` : ""),
+        t.passos.socios(g.podcasts[socios].livros, g.podcasts[socios].episodios) +
+        (preferido ? t.passos.sociosPreferido(g.livros[preferido[0]][2], preferido[1]) : ""),
       filtro: socios,
       voa: doPodcast(socios),
     });
@@ -1094,7 +1112,7 @@ function montaPasseio(base: Base, meta: MetaTeia): Passo[] {
 
   const episodio = viz.livrosDoEp.reduce((m, lista, j) => (lista.length > viz.livrosDoEp[m].length ? j : m), 0);
   passos.push({
-    texto: `O episódio com mais livros: ${g.eps[episodio][2]}, com ${viz.livrosDoEp[episodio].length} numa conversa só.`,
+    texto: t.passos.episodio(g.eps[episodio][2], viz.livrosDoEp[episodio].length),
     foco: { tipo: "e", i: episodio },
     abrir: { tipo: "e", i: episodio },
   });
@@ -1109,7 +1127,7 @@ function montaPasseio(base: Base, meta: MetaTeia): Passo[] {
   );
   if (ponte >= 0)
     passos.push({
-      texto: `Os pontos dourados são pontes: livros citados em mais de um podcast. A maior é ${g.livros[ponte][2]}, que aparece em ${bits(g.livros[ponte][8])} dos ${g.podcasts.length}.`,
+      texto: t.passos.ponte(g.livros[ponte][2], bits(g.livros[ponte][8]), g.podcasts.length),
       foco: { tipo: "l", i: ponte },
       abrir: { tipo: "l", i: ponte },
     });
@@ -1121,26 +1139,24 @@ function montaPasseio(base: Base, meta: MetaTeia): Passo[] {
   if (convidado?.citou.length) {
     const escolha: EscolhaTeia = { tipo: "p", i: convidado.i };
     passos.push({
-      texto: `O convidado que mais citou: ${convidado.nome}, com ${new Set(convidado.citou.map((c) => c[0])).size} livros em ${new Set(convidado.citou.map((c) => c[1])).size} episódios.`,
+      texto: t.passos.convidado(
+        convidado.nome,
+        new Set(convidado.citou.map((c) => c[0])).size,
+        new Set(convidado.citou.map((c) => c[1])).size
+      ),
       grupo: grupoDe(escolha, base) ?? undefined,
       abrir: escolha,
     });
   }
 
-  passos.push({ texto: "Agora é com você: aproxime, toque num ponto ou busque um livro, um autor ou uma pessoa." });
+  passos.push({ texto: t.passos.fim });
   return passos;
 }
 
 // ------------------------------------------------------------------ busca
 
 type TipoBusca = "tudo" | "l" | "a" | "p" | "e";
-const ABAS: { tipo: TipoBusca; nome: string }[] = [
-  { tipo: "tudo", nome: "Tudo" },
-  { tipo: "l", nome: "Livros" },
-  { tipo: "a", nome: "Autores" },
-  { tipo: "p", nome: "Pessoas" },
-  { tipo: "e", nome: "Episódios" },
-];
+const ABAS: TipoBusca[] = ["tudo", "l", "a", "p", "e"];
 
 /** Os 8 melhores resultados. O peso é quanto a coisa aparece na teia; começar
  *  com o termo conta como um empurrão, não como regra. */
@@ -1176,6 +1192,7 @@ function procura(termo: string, tipo: TipoBusca, g: GrafoTeia, indice: Indice): 
 }
 
 function Resultado({ r, g, indice }: { r: EscolhaTeia; g: GrafoTeia; indice: Indice }) {
+  const t = useTextos();
   let marca: React.ReactNode = (
     // autor e pessoa não são um ponto: um anel no lugar da bolinha
     <span className="w-2.5 h-2.5 mt-1.5 shrink-0 rounded-full border-[1.5px] border-foreground/70" aria-hidden="true" />
@@ -1186,23 +1203,23 @@ function Resultado({ r, g, indice }: { r: EscolhaTeia; g: GrafoTeia; indice: Ind
     const l = g.livros[r.i];
     marca = <Bolinha cor={corDoLivro(g, r.i)} className="mt-1.5" />;
     titulo = l[2];
-    linha = `${l[3] || "Livro"} · ${plural(l[6], "episódio", "episódios")}`;
+    linha = `${l[3] || t.livro} · ${t.eps(l[6])}`;
   } else if (r.tipo === "e") {
     const e = g.eps[r.i];
     marca = <Bolinha cor={g.podcasts[e[5]].cor} className="mt-1.5" />;
     titulo = e[2];
-    linha = `Episódio · ${nomeCurto(g.podcasts[e[5]].nome)}`;
+    linha = `${t.episodio} · ${nomeCurto(g.podcasts[e[5]].nome)}`;
   } else if (r.tipo === "a") {
     titulo = r.nome;
-    linha = `Autor · ${plural(indice.autorPorNome.get(r.nome)?.livros.length ?? 0, "livro", "livros")} na teia`;
+    linha = `${t.autor} · ${t.livrosNaTeia(indice.autorPorNome.get(r.nome)?.livros.length ?? 0)}`;
   } else if (r.tipo === "p") {
     const p = indice.pessoaPorIndice.get(r.i);
     const livros = new Set(p?.citou.map((c) => c[0])).size;
     titulo = g.pessoas[r.i];
     linha =
       livros > 0
-        ? `Pessoa · citou ${plural(livros, "livro", "livros")}`
-        : `Pessoa · ${plural(p?.participou.length ?? 0, "episódio", "episódios")}`;
+        ? `${t.pessoa} · ${t.citouLivros(livros)}`
+        : `${t.pessoa} · ${t.eps(p?.participou.length ?? 0)}`;
   }
   return (
     <>
@@ -1232,7 +1249,8 @@ function Icone({ d, className = "w-4 h-4" }: { d: string; className?: string }) 
 }
 const X = "M6 6l12 12M18 6L6 18";
 
-export default function Teia({ meta }: { meta: MetaTeia }) {
+export default function Teia({ meta, idioma = "pt" }: { meta: MetaTeia; idioma?: IdiomaTeia }) {
+  const t = textosTeia(idioma);
   const caixa = useRef<HTMLDivElement>(null);
   const motor = useRef<MotorTeia | null>(null);
   const dados = useRef<Base | null>(null);
@@ -1310,7 +1328,7 @@ export default function Teia({ meta }: { meta: MetaTeia }) {
     (async () => {
       try {
         const [resposta, { default: Graph }, { default: Sigma }] = await Promise.all([
-          fetch(`/teia/grafo.json?v=${meta.versao}`),
+          fetch(`${t.arquivos}/grafo.json?v=${meta.versao}`),
           import("graphology"),
           import("sigma"),
         ]);
@@ -1319,7 +1337,7 @@ export default function Teia({ meta }: { meta: MetaTeia }) {
         if (!vivo || !caixa.current) return;
         const viz = vizinhanca(grafo);
         const tudo: Base = { grafo, viz, indice: indexa(grafo, viz) };
-        const inicial = leEndereco(tudo);
+        const inicial = leEndereco(tudo, t);
 
         dados.current = tudo;
         setFase("abrindo");
@@ -1355,7 +1373,7 @@ export default function Teia({ meta }: { meta: MetaTeia }) {
       motor.current = null;
       document.documentElement.style.overflow = "";
     };
-  }, [meta.versao, escolhe, toca]);
+  }, [meta.versao, escolhe, toca, t]);
 
   useEffect(() => {
     motor.current?.filtra(filtro);
@@ -1394,15 +1412,16 @@ export default function Teia({ meta }: { meta: MetaTeia }) {
   // O endereço acompanha o que está aberto, sem recarregar a página.
   useEffect(() => {
     if (!base) return;
-    let endereco = "/teia";
-    if (escolha) endereco = enderecoDe(escolha, base.grafo);
+    const { rota } = t;
+    let endereco = rota.base;
+    if (escolha) endereco = enderecoDe(escolha, base.grafo, t);
     else if (periodo && !tocando)
       endereco = periodo.dias
-        ? `/teia?dias=${periodo.dias}`
-        : `/teia?${periodo.de === INICIO ? "" : `desde=${periodo.de}&`}ate=${periodo.ate}`;
+        ? `${rota.base}?${rota.dias}=${periodo.dias}`
+        : `${rota.base}?${periodo.de === INICIO ? "" : `${rota.desde}=${periodo.de}&`}${rota.ate}=${periodo.ate}`;
     if (endereco !== window.location.pathname + window.location.search)
       window.history.replaceState(null, "", endereco);
-  }, [base, escolha, periodo, tocando]);
+  }, [base, escolha, periodo, tocando, t]);
 
   // As falas de um livro ficam em public/teia/falas, em fatias: baixa só a do
   // livro aberto, uma vez.
@@ -1414,7 +1433,7 @@ export default function Teia({ meta }: { meta: MetaTeia }) {
     const k = i % g.fatias;
     let fatia = fatias.current.get(k);
     if (!fatia) {
-      fatia = fetch(`/teia/falas/${k}.json?v=${g.versao}`).then((r) => r.json());
+      fatia = fetch(`${t.arquivos}/falas/${k}.json?v=${g.versao}`).then((r) => r.json());
       fatias.current.set(k, fatia);
     }
     fatia
@@ -1423,7 +1442,7 @@ export default function Teia({ meta }: { meta: MetaTeia }) {
     return () => {
       vivo = false;
     };
-  }, [base, escolha]);
+  }, [base, escolha, t]);
 
   // ---------------------------------------------------------------- modos
 
@@ -1439,7 +1458,7 @@ export default function Teia({ meta }: { meta: MetaTeia }) {
     motor.current?.marca(null);
   }, []);
 
-  const passos = useMemo(() => (base ? montaPasseio(base, meta) : []), [base, meta]);
+  const passos = useMemo(() => (base ? montaPasseio(base, meta, t) : []), [base, meta, t]);
   const vaiPara = useCallback(
     (n: number | null) => {
       const m = motor.current;
@@ -1519,24 +1538,24 @@ export default function Teia({ meta }: { meta: MetaTeia }) {
     const doEpisodio = (j: number) => g.eps[j][5];
     if (escolha?.tipo === "l") {
       for (const [j] of viz.epsDoLivro[escolha.i]) n[doEpisodio(j)] += 1;
-      return { n, oQue: "episódios deste podcast que citaram o livro" };
+      return { n, oQue: t.recorte.livro };
     }
     if (escolha?.tipo === "e") {
       n[doEpisodio(escolha.i)] = viz.livrosDoEp[escolha.i].length;
-      return { n, oQue: "livros citados no episódio" };
+      return { n, oQue: t.recorte.episodio };
     }
     if (escolha?.tipo === "a") {
       for (const i of indice.autorPorNome.get(escolha.nome)?.livros ?? [])
         for (const [j] of viz.epsDoLivro[i]) n[doEpisodio(j)] += 1;
-      return { n, oQue: "citações do autor neste podcast" };
+      return { n, oQue: t.recorte.autor };
     }
     if (escolha?.tipo === "p") {
       for (const [, j] of indice.pessoaPorIndice.get(escolha.i)?.citou ?? []) n[doEpisodio(j)] += 1;
-      return { n, oQue: "citações da pessoa neste podcast" };
+      return { n, oQue: t.recorte.pessoa };
     }
-    if (!escolha && noPeriodo) return { n: noPeriodo.porPodcast, oQue: "livros citados neste podcast no período" };
+    if (!escolha && noPeriodo) return { n: noPeriodo.porPodcast, oQue: t.recorte.periodo };
     return null;
-  }, [base, escolha, noPeriodo]);
+  }, [base, escolha, noPeriodo, t]);
 
   const maisCitados = useMemo(
     () =>
@@ -1558,7 +1577,7 @@ export default function Teia({ meta }: { meta: MetaTeia }) {
       n: recorte ? recorte.n[k] : p.livros,
     })),
     // a ponte não é um podcast: com algo aberto, fica sem número
-    { chave: -1, nome: "Em mais de um podcast", cor: COR_PONTE, n: recorte ? 0 : meta.pontes },
+    { chave: -1, nome: t.ponte, cor: COR_PONTE, n: recorte ? 0 : meta.pontes },
   ];
 
   const autor = base && escolha?.tipo === "a" ? base.indice.autorPorNome.get(escolha.nome) : undefined;
@@ -1572,6 +1591,7 @@ export default function Teia({ meta }: { meta: MetaTeia }) {
   const aoLadoDoCartao = cartaoAberto ? "sm:right-[404px]" : "";
 
   return (
+    <Textos.Provider value={t}>
     <div
       data-theme="dark"
       data-teia=""
@@ -1580,17 +1600,16 @@ export default function Teia({ meta }: { meta: MetaTeia }) {
         background: `radial-gradient(ellipse at 50% 45%, #0d2019 0%, ${FUNDO_TEIA} 62%, #040a07 100%)`,
       }}
     >
-      <h1 className="sr-only">A teia do Podlibris: livros e episódios ligados por citações</h1>
+      <h1 className="sr-only">{t.titulo}</h1>
 
       <div ref={caixa} className="absolute inset-0" />
 
       {fase === "carregando" && (
         <div className="absolute inset-0 grid place-items-center text-center px-8">
           <div>
-            <p className="font-serif text-2xl sm:text-3xl font-semibold animate-pulse">Montando a teia…</p>
+            <p className="font-serif text-2xl sm:text-3xl font-semibold animate-pulse">{t.montando}</p>
             <p className="text-sm text-muted mt-3 max-w-xs mx-auto leading-relaxed">
-              {numero(meta.livros)} livros e {numero(meta.episodios)} episódios, ligados por{" "}
-              {numero(meta.citacoes)} citações.
+              {t.resumo(meta.livros, meta.episodios, meta.citacoes)}
             </p>
           </div>
         </div>
@@ -1598,13 +1617,13 @@ export default function Teia({ meta }: { meta: MetaTeia }) {
       {fase === "erro" && (
         <div className="absolute inset-0 grid place-items-center text-center px-8">
           <div>
-            <p className="font-serif text-2xl font-semibold">A teia não abriu neste aparelho.</p>
-            <p className="text-sm text-muted mt-3 max-w-xs mx-auto leading-relaxed">
-              Ela precisa de WebGL, que este navegador não liberou. Os mesmos livros estão nas estantes.
-            </p>
-            <Link href="/#estantes" className={`${CHEIO} mt-5`}>
-              Ver as estantes
-            </Link>
+            <p className="font-serif text-2xl font-semibold">{t.erroTitulo}</p>
+            <p className="text-sm text-muted mt-3 max-w-xs mx-auto leading-relaxed">{t.erroTexto}</p>
+            {t.verEstantes && (
+              <Link href="/#estantes" className={`${CHEIO} mt-5`}>
+                {t.verEstantes}
+              </Link>
+            )}
           </div>
         </div>
       )}
@@ -1631,8 +1650,8 @@ export default function Teia({ meta }: { meta: MetaTeia }) {
                   setBuscaAberta(true);
                 }}
                 onFocus={() => setBuscaAberta(true)}
-                placeholder={pontas !== null ? "Buscar um livro pro caminho" : "Buscar livro, autor, pessoa ou episódio"}
-                aria-label="Buscar na teia"
+                placeholder={pontas !== null ? t.buscarLivro : t.buscar}
+                aria-label={t.buscarRotulo}
                 // 16px: abaixo disso o iPhone dá zoom na página ao focar
                 className="w-full h-11 pl-10 pr-4 rounded-full bg-card/90 backdrop-blur border border-border text-base sm:text-sm placeholder:text-muted outline-none focus:border-accent/60 select-text"
               />
@@ -1644,24 +1663,24 @@ export default function Teia({ meta }: { meta: MetaTeia }) {
                   <div className="flex gap-1 px-2.5 pt-2.5 pb-1.5 overflow-x-auto [scrollbar-width:none]">
                     {ABAS.map((aba) => (
                       <button
-                        key={aba.tipo}
+                        key={aba}
                         type="button"
-                        aria-pressed={tipoBusca === aba.tipo}
-                        onClick={() => setTipoBusca(aba.tipo)}
+                        aria-pressed={tipoBusca === aba}
+                        onClick={() => setTipoBusca(aba)}
                         className={`${PILULA} ${
-                          tipoBusca === aba.tipo
+                          tipoBusca === aba
                             ? "bg-accent text-on-accent font-semibold"
                             : "text-muted hover:text-foreground hover:bg-card-hover"
                         }`}
                       >
-                        {aba.nome}
+                        {t.abas[aba]}
                       </button>
                     ))}
                   </div>
                 )}
                 <ul>
                   {resultados.length === 0 && (
-                    <li className="px-4 py-3 text-sm text-muted">Nada na teia com esse nome.</li>
+                    <li className="px-4 py-3 text-sm text-muted">{t.nada}</li>
                   )}
                   {resultados.map((r) => (
                     <li key={chaveDe(r)}>
@@ -1702,7 +1721,7 @@ export default function Teia({ meta }: { meta: MetaTeia }) {
                     type="button"
                     aria-pressed={ativo}
                     onClick={() => filtra(item.chave)}
-                    title={recorte ? (item.n > 0 ? `${numero(item.n)} ${recorte.oQue}` : undefined) : `${numero(item.n)} livros`}
+                    title={recorte ? (item.n > 0 ? `${t.n(item.n)} ${recorte.oQue}` : undefined) : t.livros(item.n)}
                     className={`shrink-0 inline-flex items-center gap-2 pl-2.5 pr-3 py-1.5 rounded-full border text-xs whitespace-nowrap transition-all ${
                       ativo
                         ? "bg-card-hover border-accent/60 text-foreground"
@@ -1715,9 +1734,9 @@ export default function Teia({ meta }: { meta: MetaTeia }) {
                     {item.nome}
                     {recorte ? (
                       // com algo aberto o número é a resposta, então aparece no celular também
-                      item.n > 0 && <span className="font-semibold tabular-nums">{numero(item.n)}</span>
+                      item.n > 0 && <span className="font-semibold tabular-nums">{t.n(item.n)}</span>
                     ) : (
-                      <span className="hidden lg:inline text-muted tabular-nums">{numero(item.n)}</span>
+                      <span className="hidden lg:inline text-muted tabular-nums">{t.n(item.n)}</span>
                     )}
                   </button>
                 );
@@ -1733,10 +1752,10 @@ export default function Teia({ meta }: { meta: MetaTeia }) {
             }`}
           >
             {[
-              { rotulo: "Aproximar", d: "M12 5v14M5 12h14", acao: () => motor.current?.zoom(1.8) },
-              { rotulo: "Afastar", d: "M5 12h14", acao: () => motor.current?.zoom(1 / 1.8) },
+              { rotulo: t.aproximar, d: "M12 5v14M5 12h14", acao: () => motor.current?.zoom(1.8) },
+              { rotulo: t.afastar, d: "M5 12h14", acao: () => motor.current?.zoom(1 / 1.8) },
               {
-                rotulo: "Ver a teia inteira",
+                rotulo: t.verInteira,
                 d: "M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5",
                 acao: () => {
                   escolhe(null);
@@ -1761,8 +1780,7 @@ export default function Teia({ meta }: { meta: MetaTeia }) {
           {/* Enquanto ninguém tocou em nada: o que é isto e o que fazer */}
           {livre && !tocou && (
             <p className="player-entra absolute z-10 inset-x-0 bottom-[68px] sm:bottom-[76px] mx-auto w-fit max-w-[88%] px-4 py-2 rounded-full bg-card/80 backdrop-blur border border-border text-xs text-foreground/85 text-center pointer-events-none">
-              Cada ponto é um livro ou episódio; cada fio, uma citação.{" "}
-              <span className="text-muted">Aproxime e toque num ponto.</span>
+              {t.dica} <span className="text-muted">{t.dicaToque}</span>
             </p>
           )}
 
@@ -1771,20 +1789,20 @@ export default function Teia({ meta }: { meta: MetaTeia }) {
             <div className={`${BARRA} player-entra flex items-center justify-center gap-1 p-1.5 w-fit`}>
               {[
                 {
-                  nome: "Período",
-                  dica: "Só o que foi citado num período, ou a teia crescendo ano a ano",
+                  nome: t.periodo,
+                  dica: t.periodoDica,
                   d: "M12 7v5l3 2M21 12a9 9 0 11-18 0 9 9 0 0118 0z",
                   acao: () => abre("tempo"),
                 },
                 {
-                  nome: "Caminho",
-                  dica: "O caminho mais curto entre dois livros",
+                  nome: t.caminho,
+                  dica: t.caminhoDica,
                   d: "M6 18a2 2 0 100-4 2 2 0 000 4zM18 10a2 2 0 100-4 2 2 0 000 4zM8 16c5 0 3-8 8-8",
                   acao: () => abre("caminho"),
                 },
                 {
-                  nome: "Passeio",
-                  dica: "Um passeio guiado pelos destaques da teia",
+                  nome: t.passeio,
+                  dica: t.passeioDica,
                   d: "M12 21a9 9 0 100-18 9 9 0 000 18zM15.5 8.5l-2 5-5 2 2-5 5-2z",
                   acao: () => abre("passeio"),
                 },
@@ -1817,8 +1835,8 @@ export default function Teia({ meta }: { meta: MetaTeia }) {
                     if (!(periodo && periodo.de === INICIO && !periodo.dias)) setPeriodo({ de: INICIO, ate: `${ANO_INICIAL - 1}-12-31` });
                     setTocando(true);
                   }}
-                  aria-label={tocando ? "Pausar" : "Ver a teia crescer desde o começo"}
-                  title={tocando ? "Pausar" : "Ver a teia crescer desde o começo"}
+                  aria-label={tocando ? t.pausar : t.verCrescer}
+                  title={tocando ? t.pausar : t.verCrescer}
                   className="shrink-0 grid place-items-center w-9 h-9 rounded-full bg-accent hover:bg-accent-hover text-on-accent transition-colors"
                 >
                   <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
@@ -1826,7 +1844,7 @@ export default function Teia({ meta }: { meta: MetaTeia }) {
                   </svg>
                 </button>
                 <div className="flex items-center gap-1 min-w-0 flex-1 sm:flex-none overflow-x-auto [scrollbar-width:none]">
-                  {ATALHOS.map((a) => (
+                  {t.atalhos.map((a) => (
                     <button
                       key={a.dias}
                       type="button"
@@ -1849,13 +1867,13 @@ export default function Teia({ meta }: { meta: MetaTeia }) {
                       !periodo ? "bg-card-hover border border-accent/60 text-foreground" : "border border-transparent text-foreground/85 hover:bg-card-hover"
                     }`}
                   >
-                    Tudo
+                    {t.tudo}
                   </button>
                 </div>
                 {/* as datas são as de lançamento do episódio */}
                 <div className="order-3 sm:order-none w-full sm:w-auto flex items-center gap-2 px-1 sm:px-0">
                   <label className="shrink-0 flex items-center gap-1.5 sm:pl-2 text-xs text-muted">
-                    de
+                    {t.de}
                     <input
                       type="date"
                       value={periodo && periodo.de !== INICIO && !tocando ? periodo.de : ""}
@@ -1871,7 +1889,7 @@ export default function Teia({ meta }: { meta: MetaTeia }) {
                     />
                   </label>
                   <label className="shrink-0 flex items-center gap-1.5 text-xs text-muted">
-                    até
+                    {t.ate}
                     <input
                       type="date"
                       value={periodo && !tocando ? periodo.ate : ""}
@@ -1883,20 +1901,20 @@ export default function Teia({ meta }: { meta: MetaTeia }) {
                     />
                   </label>
                 </div>
-                <button type="button" onClick={fechaPeriodo} aria-label="Fechar o período" className={`${REDONDO} ml-auto order-2 sm:order-none`}>
+                <button type="button" onClick={fechaPeriodo} aria-label={t.fecharPeriodo} className={`${REDONDO} ml-auto order-2 sm:order-none`}>
                   <Icone d={X} />
                 </button>
               </div>
               <div className="flex items-center justify-between gap-3 px-2 pt-1.5 text-xs">
                 <p className="text-muted min-w-0 truncate" aria-live="polite">
                   {tocando && periodo ? (
-                    <span className="font-serif text-base text-foreground mr-2 tabular-nums">{mesPorExtenso(periodo.ate)}</span>
+                    <span className="font-serif text-base text-foreground mr-2 tabular-nums">{t.mes(periodo.ate)}</span>
                   ) : null}
                   {!periodo
-                    ? "A teia inteira. Escolha um período ou aperte o play pra vê-la crescer."
+                    ? t.teiaInteira
                     : noPeriodo && noPeriodo.eps > 0
-                      ? `${plural(noPeriodo.livros.size, "livro", "livros")} em ${plural(noPeriodo.eps, "episódio", "episódios")}${tocando ? "" : ` ${nomeDoPeriodo(periodo)}`}`
-                      : "Nenhum episódio lançado nesse período."}
+                      ? `${t.livros(noPeriodo.livros.size)} ${t.em} ${t.eps(noPeriodo.eps)}${tocando ? "" : ` ${nomeDoPeriodo(periodo, t)}`}`
+                      : t.nenhumEpisodio}
                 </p>
                 {periodo && !tocando && noPeriodo && noPeriodo.eps > 0 && (
                   <button
@@ -1904,7 +1922,7 @@ export default function Teia({ meta }: { meta: MetaTeia }) {
                     onClick={() => setListaAberta((aberta) => !aberta)}
                     className="shrink-0 text-accent-light hover:underline"
                   >
-                    {listaAberta ? "Esconder a lista" : "Ver a lista"}
+                    {listaAberta ? t.esconderLista : t.verLista}
                   </button>
                 )}
               </div>
@@ -1919,13 +1937,13 @@ export default function Teia({ meta }: { meta: MetaTeia }) {
                 <p className="min-w-0 flex-1 text-[13px] leading-snug">
                   {pontas.length === 0 ? (
                     <>
-                      <span className="font-semibold">Que episódios ligam dois livros?</span>{" "}
-                      <span className="text-muted">Escolha o primeiro: toque nele, busque ou pegue um daqui.</span>
+                      <span className="font-semibold">{t.caminhoPergunta}</span>{" "}
+                      <span className="text-muted">{t.caminhoPrimeiro}</span>
                     </>
                   ) : (
                     <>
-                      De <span className="font-semibold">{base.grafo.livros[pontas[0]][2]}</span> até…{" "}
-                      <span className="text-muted">toque em outro livro, busque ou pegue um daqui.</span>
+                      {t.caminhoDe} <span className="font-semibold">{base.grafo.livros[pontas[0]][2]}</span>{" "}
+                      {t.caminhoAte} <span className="text-muted">{t.caminhoSegundo}</span>
                     </>
                   )}
                 </p>
@@ -1935,7 +1953,7 @@ export default function Teia({ meta }: { meta: MetaTeia }) {
                     fechaCaminho();
                     escolhe(null);
                   }}
-                  aria-label="Sair do caminho"
+                  aria-label={t.sairDoCaminho}
                   className={REDONDO}
                 >
                   <Icone d={X} />
@@ -1976,7 +1994,7 @@ export default function Teia({ meta }: { meta: MetaTeia }) {
                 <p className="font-serif text-[17px] leading-snug">{passo.texto}</p>
                 <div className="flex items-center gap-2 mt-3.5">
                   <span className="text-xs text-muted tabular-nums mr-auto">
-                    {passeio + 1} de {passos.length}
+                    {t.passoDe(passeio + 1, passos.length)}
                   </span>
                   {passo.abrir && (
                     <button
@@ -1989,11 +2007,11 @@ export default function Teia({ meta }: { meta: MetaTeia }) {
                       }}
                       className={`${PILULA} border border-border hover:bg-card-hover`}
                     >
-                      Abrir
+                      {t.abrir}
                     </button>
                   )}
                   <button type="button" onClick={() => vaiPara(null)} className={`${PILULA} text-muted hover:text-foreground`}>
-                    Sair
+                    {t.sair}
                   </button>
                   {passeio < passos.length - 1 ? (
                     <button
@@ -2001,7 +2019,7 @@ export default function Teia({ meta }: { meta: MetaTeia }) {
                       onClick={() => vaiPara(passeio + 1)}
                       className={`${PILULA} bg-accent hover:bg-accent-hover text-on-accent font-semibold`}
                     >
-                      Próximo →
+                      {t.proximo}
                     </button>
                   ) : (
                     <button
@@ -2009,7 +2027,7 @@ export default function Teia({ meta }: { meta: MetaTeia }) {
                       onClick={() => vaiPara(null)}
                       className={`${PILULA} bg-accent hover:bg-accent-hover text-on-accent font-semibold`}
                     >
-                      Explorar
+                      {t.explorar}
                     </button>
                   )}
                 </div>
@@ -2020,13 +2038,13 @@ export default function Teia({ meta }: { meta: MetaTeia }) {
           {cartaoAberto && (
             <aside
               key={escolha ? chaveDe(escolha) : "periodo"}
-              aria-label="O que está aberto na teia"
+              aria-label={t.aberto}
               className="player-entra absolute z-30 inset-x-0 bottom-0 max-h-[56%] sm:inset-x-auto sm:right-4 sm:top-4 sm:bottom-4 sm:max-h-none sm:w-[380px] flex flex-col bg-card/95 backdrop-blur-md border border-border rounded-t-3xl sm:rounded-3xl shadow-[0_20px_60px_-10px_rgba(0,0,0,0.7)] select-text"
             >
               <button
                 type="button"
                 onClick={() => (escolha ? escolhe(null) : setListaAberta(false))}
-                aria-label="Fechar"
+                aria-label={t.fechar}
                 className="absolute z-10 right-3 top-3 grid place-items-center w-8 h-8 rounded-full bg-card-hover/80 text-muted hover:text-foreground"
               >
                 <Icone d={X} />
@@ -2073,5 +2091,6 @@ export default function Teia({ meta }: { meta: MetaTeia }) {
         </>
       )}
     </div>
+    </Textos.Provider>
   );
 }

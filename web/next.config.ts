@@ -4,8 +4,9 @@ const nextConfig: NextConfig = {
   // O retrato do banco (scripts/retrato.mjs) é lido com fs em lib/dados.ts;
   // sem isto ele não iria junto pras funções da Vercel.
   outputFileTracingIncludes: {
-    // teia-*.json: números e prévia da teia (scripts/teia.mjs), lidos em lib/teia.ts
-    "/**": ["./retrato/dados.json", "./retrato/teia-meta.json", "./retrato/teia-previa.json", "./retrato/teia-grafo.json"],
+    // teia-*.json: números, prévia e grafo das duas teias (scripts/teia.mjs),
+    // lidos em lib/teia.ts
+    "/**": ["./retrato/dados.json", "./retrato/teia-*.json"],
   },
   // A biblioteca saiu: com um podcast só no site ela repetia a estante dele
   // (ver ESTANTE_PRINCIPAL em lib/podcasts). Redireciona aqui, antes da

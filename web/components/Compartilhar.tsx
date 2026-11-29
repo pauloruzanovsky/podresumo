@@ -9,18 +9,21 @@ import { useEffect, useRef, useState } from "react";
  * Open Graph: aqui só viaja o título e o endereço.
  *
  * Com `texto` vira botão com nome; sem ele, só o ícone (e `rotulo` é o nome
- * que o leitor de tela anuncia).
+ * que o leitor de tela anuncia). `copiado` troca o aviso "Link copiado" (a teia
+ * em inglês usa).
  */
 export default function Compartilhar({
   caminho,
   titulo,
   rotulo,
   texto,
+  copiado: aviso = "Link copiado",
 }: {
   caminho: string;
   titulo: string;
   rotulo: string;
   texto?: string;
+  copiado?: string;
 }) {
   const [copiado, setCopiado] = useState(false);
   const relogio = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -52,7 +55,7 @@ export default function Compartilhar({
     <button
       type="button"
       onClick={compartilhar}
-      aria-label={copiado ? "Link copiado" : rotulo}
+      aria-label={copiado ? aviso : rotulo}
       title={rotulo}
       className={`inline-flex items-center justify-center gap-2 shrink-0 border border-border bg-background/60 hover:bg-card-hover text-sm font-medium rounded-full transition-colors ${
         texto || copiado ? "px-4 py-2.5" : "w-10 h-10"
@@ -70,7 +73,7 @@ export default function Compartilhar({
           />
         )}
       </svg>
-      {copiado ? "Link copiado" : texto}
+      {copiado ? aviso : texto}
     </button>
   );
 }

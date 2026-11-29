@@ -5,6 +5,9 @@ import { join } from "node:path";
  * O que o servidor sabe da teia: os números e a prévia que scripts/teia.mjs
  * grava em retrato/ no build. O grafo inteiro (public/teia/grafo.json) é
  * arquivo estático e só o navegador baixa. Tipos e cores: lib/teiaComum.
+ *
+ * São duas teias: a do site e a em inglês (/en/graph), com os arquivos
+ * teia-en-*.json. Toda função daqui recebe o idioma; sem ele, é a do site.
  */
 import { slugify } from "@/lib/slug";
 import {
@@ -15,6 +18,7 @@ import {
   type GrafoTeia,
   type MetaTeia,
 } from "@/lib/teiaComum";
+import { textosTeia, type IdiomaTeia } from "@/lib/teiaTextos";
 
 /** Posições e cores, sem texto. Formato em scripts/teia.mjs. */
 export interface PreviaTeia {
@@ -30,17 +34,18 @@ export interface PreviaTeia {
   capas: (number | string)[];
 }
 
-function le<T>(arquivo: string): T {
+function le<T>(nome: string, idioma: IdiomaTeia): T {
+  const arquivo = `teia-${idioma === "pt" ? "" : `${idioma}-`}${nome}.json`;
   return JSON.parse(readFileSync(join(process.cwd(), "retrato", arquivo), "utf8"));
 }
 
-let meta: MetaTeia | null = null;
-export function metaTeia(): MetaTeia {
-  return (meta ??= le<MetaTeia>("teia-meta.json"));
+const metas: Partial<Record<IdiomaTeia, MetaTeia>> = {};
+export function metaTeia(idioma: IdiomaTeia = "pt"): MetaTeia {
+  return (metas[idioma] ??= le<MetaTeia>("meta", idioma));
 }
 
-export function previaTeia(): PreviaTeia {
-  return le<PreviaTeia>("teia-previa.json");
+export function previaTeia(idioma: IdiomaTeia = "pt"): PreviaTeia {
+  return le<PreviaTeia>("previa", idioma);
 }
 
 /** Cor de um ponto da prévia: 15 é ponte; o resto, o podcast (livro soma 16). */
@@ -111,6 +116,8 @@ export function svgDaTeia(
 export type TipoDePonto = "livro" | "episodio" | "pessoa";
 
 export interface PontoNoServidor {
+  /** De qual das duas teias o ponto é. */
+  idioma: IdiomaTeia;
   tipo: TipoDePonto;
   titulo: string;
   /** "Citado em 108 episódios, em 6 podcasts." */
@@ -123,29 +130,28 @@ export interface PontoNoServidor {
   centro: { tipo: "l" | "e"; i: number } | null;
 }
 
-let grafo: GrafoTeia | null = null;
-export function grafoTeia(): GrafoTeia {
-  return (grafo ??= le<GrafoTeia>("teia-grafo.json"));
+const grafos: Partial<Record<IdiomaTeia, GrafoTeia>> = {};
+export function grafoTeia(idioma: IdiomaTeia = "pt"): GrafoTeia {
+  return (grafos[idioma] ??= le<GrafoTeia>("grafo", idioma));
 }
 
-const plural = (n: number, um: string, varios: string) =>
-  `${n.toLocaleString("pt-BR")} ${n === 1 ? um : varios}`;
-
-export function pontoDaTeia(tipo: string, slug: string): PontoNoServidor | null {
-  const g = grafoTeia();
+/** `tipo` é sempre o nome daqui ("livro"), não o do endereço ("book"): ver `tipoDaRota`. */
+export function pontoDaTeia(tipo: string | null, slug: string, idioma: IdiomaTeia = "pt"): PontoNoServidor | null {
+  const g = grafoTeia(idioma);
+  const t = textosTeia(idioma).pagina;
   const fios: [number, number][] = [];
   if (tipo === "livro") {
-    const i = g.livros.findIndex((l) => l[4] === slug);
+    // na teia em inglês o endereço em português do livro (10º campo) também vale
+    const i = g.livros.findIndex((l) => l[4] === slug || l[9] === slug);
     if (i < 0) return null;
     for (let a = 0; a < g.fios.length; a += PASSO_DO_FIO) if (g.fios[a] === i) fios.push([i, g.fios[a + 1]]);
     const l = g.livros[i];
     const podcasts = bits(l[8]);
     return {
+      idioma,
       tipo,
       titulo: l[2],
-      linha:
-        `Citado em ${plural(l[6], "episódio", "episódios")}` +
-        (podcasts > 1 ? `, em ${podcasts} podcasts.` : "."),
+      linha: t.linhaLivro(l[6], podcasts),
       livros: [i],
       eps: fios.map((f) => f[1]),
       fios,
@@ -157,9 +163,10 @@ export function pontoDaTeia(tipo: string, slug: string): PontoNoServidor | null 
     if (j < 0) return null;
     for (let a = 0; a < g.fios.length; a += PASSO_DO_FIO) if (g.fios[a + 1] === j) fios.push([g.fios[a], j]);
     return {
+      idioma,
       tipo,
       titulo: g.eps[j][2],
-      linha: `${plural(fios.length, "livro citado", "livros citados")} em ${g.podcasts[g.eps[j][5]].nome}.`,
+      linha: t.linhaEpisodio(fios.length, g.podcasts[g.eps[j][5]].nome),
       livros: fios.map((f) => f[0]),
       eps: [j],
       fios,
@@ -174,11 +181,10 @@ export function pontoDaTeia(tipo: string, slug: string): PontoNoServidor | null 
     const livros = [...new Set(fios.map((f) => f[0]))];
     const eps = [...new Set(fios.map((f) => f[1]))];
     return {
+      idioma,
       tipo,
       titulo: g.pessoas[quem],
-      linha: livros.length
-        ? `${plural(livros.length, "livro citado", "livros citados")} em ${plural(eps.length, "episódio", "episódios")}.`
-        : "Convidado dos podcasts da teia.",
+      linha: livros.length ? t.linhaPessoa(livros.length, eps.length) : t.linhaConvidado,
       livros,
       eps,
       fios,
@@ -193,7 +199,7 @@ export function pontoDaTeia(tipo: string, slug: string): PontoNoServidor | null 
  * Devolve também onde cada livro caiu, pra o cartão pôr as capas por cima.
  */
 export function svgDoPonto(p: PontoNoServidor, lado: number) {
-  const g = grafoTeia();
+  const g = grafoTeia(p.idioma);
   const borda = lado * 0.13;
   let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
   const mede = (x: number, y: number) => {
