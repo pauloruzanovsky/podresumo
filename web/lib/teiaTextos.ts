@@ -70,6 +70,8 @@ function monta(idioma: IdiomaTeia) {
     aproximar: en ? "Zoom in" : "Aproximar",
     afastar: en ? "Zoom out" : "Afastar",
     verInteira: en ? "See the whole graph" : "Ver a teia inteira",
+    /** Controle de teste (?ajuste=1): o quanto a capa do livro mais citado cresce. */
+    ajusteCapas: en ? "Cover size by mentions" : "Tamanho das capas por citação",
     aberto: en ? "What's open on the graph" : "O que está aberto na teia",
     fechar: en ? "Close" : "Fechar",
     compartilhar: en ? "Share this view of the graph" : "Compartilhar esta vista da teia",
@@ -285,6 +287,16 @@ function monta(idioma: IdiomaTeia) {
       citacoes: en ? "mentions" : "citações",
       porAno: en ? "Mentions by year" : "Citações por ano",
       porAnoDica: en ? "Tap a year to see only that year" : "Toque num ano pra ver só ele",
+      /** O bloco dos livros recém-chegados: a semana, ou o mês quando a semana está vazia. */
+      chegou: (dias: number) =>
+        dias === 7 ? (en ? "New this week" : "Chegou esta semana") : en ? "New this month" : "Chegou este mês",
+      chegouResumo: (l: number, e: number) => (en ? `${livros(l)} in ${eps(e)}` : `${livros(l)} em ${eps(e)}`),
+      ultimoEpisodio: (data: string | null) => (en ? `Latest episode: ${data}` : `Último episódio: ${data}`),
+      verTodos: en ? "See all" : "Ver todos",
+      citadoPor: (quem: string) => (en ? `Mentioned by ${quem}` : `Citado por ${quem}`),
+      /** O livro apareceu em mais episódios do período além do que o balão mostra. */
+      eMaisEpisodios: (v: number) =>
+        en ? `and ${v} more ${v === 1 ? "episode" : "episodes"}` : `e mais ${v} ${v === 1 ? "episódio" : "episódios"}`,
       doAno: (ano: number, c: number, e: number) =>
         en ? `${ano}: ${n(c)} mentions in ${n(e)} episodes` : `${ano}: ${n(c)} citações em ${n(e)} episódios`,
     },

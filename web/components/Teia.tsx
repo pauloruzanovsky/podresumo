@@ -4,6 +4,7 @@ import Link from "next/link";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import Compartilhar from "@/components/Compartilhar";
 import {
+  ENFASE_DAS_CAPAS,
   criaMotor,
   vizinhanca,
   type GrupoTeia,
@@ -11,7 +12,7 @@ import {
   type MotorTeia,
   type Vizinhanca,
 } from "@/components/teia/motor";
-import { PainelAnos, PainelRankings } from "@/components/teia/Paineis";
+import { PainelAnos, PainelRankings, PainelRecentes } from "@/components/teia/Paineis";
 import { hrefPessoa, linkAmazon } from "@/lib/links";
 import { slugify } from "@/lib/slug";
 import {
@@ -1278,6 +1279,12 @@ export default function Teia({ meta, idioma = "pt" }: { meta: MetaTeia; idioma?:
   // larga, onde sobra espaço dos dois lados do desenho; o botão os esconde.
   const [largo, setLargo] = useState(false);
   const [paineis, setPaineis] = useState(true);
+  // Controle de teste, só com ?ajuste=1 no endereço: o quanto a capa do livro
+  // mais citado cresce além das outras (motor.capas). Serve pra escolher o
+  // valor de ENFASE_DAS_CAPAS olhando a teia.
+  const [ajuste, setAjuste] = useState(false);
+  const [enfase, setEnfase] = useState(ENFASE_DAS_CAPAS);
+  useEffect(() => setAjuste(new URLSearchParams(window.location.search).has("ajuste")), []);
   useEffect(() => {
     const tela = window.matchMedia("(min-width: 1400px) and (min-height: 660px)");
     const mede = () => setLargo(tela.matches);
@@ -1285,6 +1292,12 @@ export default function Teia({ meta, idioma = "pt" }: { meta: MetaTeia; idioma?:
     tela.addEventListener("change", mede);
     return () => tela.removeEventListener("change", mede);
   }, []);
+
+  // Quanto sobra na coluna da esquerda, entre o painel dos anos e a legenda,
+  // pro bloco do que chegou na semana: em quantas fileiras de capas ele cabe.
+  const colunaDosPaineis = useRef<HTMLDivElement>(null);
+  const legendaNaTela = useRef<HTMLDivElement>(null);
+  const [fileiras, setFileiras] = useState(0);
 
   const realca = useCallback((p: PontoTeia | null) => motor.current?.realca(p), []);
 
@@ -1606,6 +1619,30 @@ export default function Teia({ meta, idioma = "pt" }: { meta: MetaTeia; idioma?:
   const comPaineis = pronta && largo && paineis && passeio === null;
   const painelDaDireita = comPaineis && !cartaoAberto;
 
+  // O bloco do que chegou cabe? Mede o que sobra entre o cartão dos anos (sem
+  // o bloco, que mora no pé dele) e a legenda, que fica no pé da tela e muda
+  // de altura com o número de podcasts. Título do bloco: ~58 px; cada fileira
+  // de capas: ~56 px.
+  useEffect(() => {
+    if (!comPaineis) return;
+    const mede = () => {
+      const tela = caixa.current;
+      const anos = colunaDosPaineis.current?.firstElementChild as HTMLElement | null;
+      const legenda = legendaNaTela.current;
+      if (!tela || !anos || !legenda) return;
+      const bloco = anos.querySelector<HTMLElement>("[data-recentes]");
+      // margem de cima do bloco: mt-4
+      const semBloco = anos.offsetHeight - (bloco ? bloco.offsetHeight + 16 : 0);
+      const sobra = tela.clientHeight - (76 + semBloco) - (legenda.offsetHeight + 16 + 14);
+      setFileiras(sobra >= 58 + 2 * 56 ? 2 : sobra >= 58 + 56 ? 1 : 0);
+    };
+    mede();
+    const olho = new ResizeObserver(mede);
+    if (caixa.current) olho.observe(caixa.current);
+    if (legendaNaTela.current) olho.observe(legendaNaTela.current);
+    return () => olho.disconnect();
+  }, [comPaineis]);
+
   return (
     <Textos.Provider value={t}>
     <div
@@ -1724,6 +1761,7 @@ export default function Teia({ meta, idioma = "pt" }: { meta: MetaTeia; idioma?:
 
           {/* Legenda: cada cor é um podcast, e tocar nela deixa só ele aceso */}
           <div
+            ref={legendaNaTela}
             className={`absolute z-20 left-0 right-0 top-[66px] lg:top-auto lg:bottom-4 lg:left-4 lg:right-auto transition-opacity duration-700 ${
               pronta ? "opacity-100" : "opacity-0"
             }`}
@@ -1806,19 +1844,46 @@ export default function Teia({ meta, idioma = "pt" }: { meta: MetaTeia; idioma?:
           {/* Os números em volta da teia: o acervo por ano à esquerda, os mais
               citados à direita. Os dois acompanham o filtro da legenda. */}
           {comPaineis && (
-            <PainelAnos
-              grafo={base.grafo}
-              viz={base.viz}
-              filtro={filtro}
-              t={t}
-              escolheAno={(ano) => {
-                fechaCaminho();
-                setBarraDoTempo(true);
-                setTocou(true);
-                escolhePeriodo({ de: `${ano}-01-01`, ate: `${ano}-12-31` < hoje() ? `${ano}-12-31` : hoje() });
-              }}
-              className="player-entra absolute z-10 left-4 top-[76px] w-[300px]"
-            />
+            <div ref={colunaDosPaineis} className="absolute z-10 left-4 top-[76px] w-[300px]">
+              <PainelAnos
+                grafo={base.grafo}
+                viz={base.viz}
+                filtro={filtro}
+                t={t}
+                escolheAno={(ano) => {
+                  fechaCaminho();
+                  setBarraDoTempo(true);
+                  setTocou(true);
+                  escolhePeriodo({ de: `${ano}-01-01`, ate: `${ano}-12-31` < hoje() ? `${ano}-12-31` : hoje() });
+                }}
+                className="player-entra"
+                rodape={
+                  // o que chegou na semana: só se couber entre o gráfico e a legenda
+                  fileiras > 0 && (
+                <PainelRecentes
+                  grafo={base.grafo}
+                  viz={base.viz}
+                  filtro={filtro}
+                  t={t}
+                  fileiras={fileiras}
+                  abre={(e) => {
+                    setFiltro(null);
+                    if (pontas === null) fechaPeriodo();
+                    toca(e);
+                  }}
+                  realca={realca}
+                  verTodos={(dias) => {
+                    fechaCaminho();
+                    setFiltro(null);
+                    setBarraDoTempo(true);
+                    setTocou(true);
+                    escolhePeriodo(ultimosDias(dias));
+                  }}
+                />
+                  )
+                }
+              />
+            </div>
           )}
           {painelDaDireita && (
             <PainelRankings
@@ -1835,6 +1900,26 @@ export default function Teia({ meta, idioma = "pt" }: { meta: MetaTeia; idioma?:
               realca={realca}
               className="player-entra absolute z-20 right-4 top-4 w-[332px] max-h-[calc(100%-2rem)]"
             />
+          )}
+
+          {ajuste && (
+            <label className="absolute z-30 left-1/2 -translate-x-1/2 top-3 flex items-center gap-3 px-4 py-2 rounded-full bg-card/90 backdrop-blur border border-border text-xs">
+              {t.ajusteCapas}
+              <input
+                type="range"
+                min={0}
+                max={1}
+                step={0.05}
+                value={enfase}
+                onChange={(ev) => {
+                  const nova = Number(ev.target.value);
+                  setEnfase(nova);
+                  motor.current?.capas(nova);
+                }}
+                className="w-40 accent-[var(--color-accent)]"
+              />
+              <span className="w-8 font-mono tabular-nums">{enfase.toFixed(2)}</span>
+            </label>
           )}
 
           {/* Enquanto ninguém tocou em nada: o que é isto e o que fazer */}

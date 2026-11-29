@@ -86,6 +86,8 @@ export interface MotorTeia {
   voaPara(pontos: PontoTeia[], margem: Margem): void;
   zoom(fator: number): void;
   recentra(): void;
+  /** Quanto a capa do livro mais citado cresce além das outras (0 = como o ponto; ver ENFASE_DAS_CAPAS). */
+  capas(enfase: number): void;
   mata(): void;
 }
 
@@ -94,6 +96,15 @@ const TEXTO = "#ece6d6";
 const DURACAO_ENTRADA = 1700;
 /** Raio na tela (px) a partir do qual o livro mostra a capa. */
 const RAIO_DA_CAPA = 4.2;
+/**
+ * A capa acompanha o ponto (2,7 × o raio), mas com piso de 17 px: sem mais
+ * nada, a da Bíblia (120 citações) ficava com 27 px e a de um livro de 20
+ * citações com 17, quase iguais. Por isso a capa ganha um fator a mais pelas
+ * citações: (citações ÷ CITADO_DE_BASE) elevado a esta ênfase, nunca menos
+ * que 1. Com 0,35 a mais citada chega a ~50 px; com 0 volta ao que era.
+ */
+export const ENFASE_DAS_CAPAS = 0.35;
+const CITADO_DE_BASE = 20;
 const MAX_CAPAS = 170;
 const MAX_BAIXANDO = 8;
 
@@ -141,6 +152,8 @@ export function criaMotor({
   aoTerminarEntrada: () => void;
 }): MotorTeia {
   const Q = g.quadro;
+  /** Meia largura (px) de cada capa desenhada no último quadro: o nome do livro desvia dela. */
+  const meiaCapa = new Map<string, number>();
   // Os tamanhos são em px de tela: no celular o mesmo grafo cabe em 1/5 da
   // área, e com o tamanho do computador vira uma mancha só.
   const fator = limita(Math.sqrt(caixa.clientWidth * caixa.clientHeight) / 1050, 0.5, 1.15);
@@ -212,6 +225,14 @@ export function criaMotor({
     grafo.addEdge(`l${i}`, `e${j}`, { l: i, e: j, p, q: g.fios[a + 3], color: corPodcast[p] + "3c", size: 0.5 });
   }
 
+  /** Um livro com capa e o peso dele (citações) na lista que está valendo. */
+  interface ComCapa {
+    i: number;
+    chave: string;
+    capa: string | null;
+    tamanho: number;
+  }
+
   // ---------------------------------------------------------------- estado
   let foco: {
     /** O ponto escolhido; num grupo (autor, pessoa) não há um só. */
@@ -226,6 +247,12 @@ export function criaMotor({
   /** Largura que o cartão aberto cobre à direita: o nome do ponto não entra ali. */
   let cobertoADireita = 0;
   let filtro: number | null = null;
+  /**
+   * Com um podcast aceso, o tamanho de cada livro (e a lista de capas) conta só
+   * as citações desse podcast: no Os Sócios o maior é o mais citado lá, não a
+   * Bíblia. Null sem filtro e nas pontes, que seguem a régua da teia inteira.
+   */
+  let noFiltro: { tamanho: Float32Array; capas: ComCapa[] } | null = null;
   let sobre: string | null = null;
   let entrando = !semEntrada;
   // período: quais episódios e livros estão dentro (null = sem filtro de data)
@@ -303,9 +330,10 @@ export function criaMotor({
       // episódio só ganha nome com o mouse em cima: 2,7 mil títulos longos
       // cobririam os livros
       r.label = no[0] === "l" || no === sobre ? dados.nome : "";
+      if (noFiltro && no[0] === "l") r.size = noFiltro.tamanho[Number(no.slice(1))];
       if (noPeriodo?.poucos) {
         // uma semana são uns 60 pontos espalhados: sem crescer, somem na tela
-        r.size = Math.max(dados.size * 1.5, 3 * fator);
+        r.size = Math.max((r.size ?? dados.size) * 1.5, 3 * fator);
         // nome em todos só quando cabem: 140 nomes num celular viram um borrão
         r.forceLabel = noPeriodo.comNome && no[0] === "l";
       }
@@ -328,7 +356,8 @@ export function criaMotor({
       if (!dados.label) return;
       const t = opcoes.labelSize;
       ctx.font = `${opcoes.labelWeight} ${t}px ${opcoes.labelFont}`;
-      const x = dados.x + dados.size * 1.25 + 4;
+      // ao lado do ponto, ou da capa quando ela é mais larga que ele
+      const x = dados.x + Math.max(dados.size * 1.25, meiaCapa.get((dados as { key?: string }).key ?? "") ?? 0) + 4;
       const y = dados.y + t / 3;
       ctx.lineJoin = "round";
       ctx.lineWidth = 3;
@@ -376,22 +405,47 @@ export function criaMotor({
   // Capa que termina de baixar depois que a pessoa saiu da página pediria um
   // quadro a um desenho que já foi desmontado (erro no console).
   let morto = false;
+  let enfase = ENFASE_DAS_CAPAS;
   const redesenha = () => {
     if (!morto) renderer.scheduleRender();
   };
 
   // ---------------------------------------------------------------- capas
-  interface ComCapa {
-    i: number;
-    chave: string;
-    capa: string | null;
-    tamanho: number;
-  }
   const comCapa: ComCapa[] = g.livros
     .map((l, i) => ({ i, chave: `l${i}`, capa: urlDaCapa(l[5]), tamanho: l[7] }))
     .filter((c) => c.capa)
     .sort((a, b) => b.tamanho - a.tamanho);
   const capaDaChave = new Map(comCapa.map((c) => [c.chave, c]));
+
+  /**
+   * O peso de cada livro dentro de um podcast: em quantos episódios dele foi
+   * citado, sem contar o livro do apresentador no próprio programa (`g.casa`,
+   * como nos rankings). Podcast pequeno tem contagens baixas (o mais citado do
+   * Knowledge Project aparece em poucos episódios), e com a régua da teia
+   * inteira nenhum ponto cresceria: as contagens são esticadas até o primeiro
+   * colocado chegar perto do tamanho do mais citado da teia, no máximo 4×,
+   * pra livro de uma citação só não virar ponto grande.
+   */
+  const maiorDaTeia = Math.max(1, ...g.livros.map((l) => l[7]));
+  function pesosDoPodcast(k: number) {
+    const citado = new Float32Array(g.livros.length);
+    let maior = 0;
+    viz.epsDoLivro.forEach((lista, i) => {
+      if ((g.casa?.[i] ?? 0) & (1 << k)) return;
+      let n = 0;
+      for (const [j] of lista) if (g.eps[j][5] === k) n += 1;
+      citado[i] = n;
+      if (n > maior) maior = n;
+    });
+    const estica = limita(maiorDaTeia / Math.max(1, maior), 1, 4);
+    return {
+      tamanho: citado.map((n) => (0.9 + 0.82 * Math.sqrt(n * estica)) * fator),
+      capas: comCapa
+        .map((c) => ({ ...c, tamanho: citado[c.i] * estica }))
+        .filter((c) => c.tamanho > 0)
+        .sort((a, b) => b.tamanho - a.tamanho),
+    };
+  }
   /** Com um ponto em foco, só os livros dele mostram capa, do tamanho que for. */
   let capasDoFoco: ComCapa[] = [];
   /** O mesmo quando o período deixa poucos pontos. */
@@ -444,7 +498,11 @@ export function criaMotor({
     const pedir: ComCapa[] = [];
     let surgindo = false;
     const todas = !foco && !noPeriodo?.poucos;
-    for (const c of foco ? capasDoFoco : noPeriodo?.poucos ? capasDoPeriodo : comCapa) {
+    meiaCapa.clear();
+    // na teia inteira a lista vem do mais pro menos citado (pra parar cedo), e
+    // a capa maior tem que ficar por cima: junta primeiro, desenha de trás pra frente
+    const pintar: (() => void)[] = [];
+    for (const c of foco ? capasDoFoco : noPeriodo?.poucos ? capasDoPeriodo : (noFiltro?.capas ?? comCapa)) {
       if (desenhadas >= MAX_CAPAS) break;
       const d = renderer.getNodeDisplayData(c.chave);
       if (!d || d.hidden) continue;
@@ -453,7 +511,9 @@ export function criaMotor({
       if (todas && raio < RAIO_DA_CAPA) break;
       if (d.color === APAGADO) continue;
       const p = renderer.framedGraphToViewport(d);
-      const h = Math.max(raio * 2.7, !foco ? (todas ? 17 : 28) : c.chave === foco.principal ? 50 : 30);
+      const h = todas
+        ? Math.max(raio * 2.7, 17) * Math.max(1, (c.tamanho / CITADO_DE_BASE) ** enfase)
+        : Math.max(raio * 2.7, !foco ? 28 : c.chave === foco.principal ? 50 : 30);
       if (p.x < -h || p.x > width + h || p.y < -h || p.y > height + h) continue;
       desenhadas += 1;
       const capa = capas.get(c.i);
@@ -466,13 +526,20 @@ export function criaMotor({
       const w = h * proporcao;
       const alfa = Math.min(1, (agora - capa.pronta) / 260);
       if (alfa < 1) surgindo = true;
-      ctxCapas.globalAlpha = alfa;
-      // a moldura leva a cor do ponto: a capa não apaga de qual podcast é
-      ctxCapas.fillStyle = d.color;
-      retangulo(ctxCapas, p.x - w / 2 - 1.5, p.y - h / 2 - 1.5, w + 3, h + 3, 2.5);
-      ctxCapas.fill();
-      ctxCapas.drawImage(capa.img, p.x - w / 2, p.y - h / 2, w, h);
+      if (todas) meiaCapa.set(c.chave, w / 2 + 1.5);
+      const { img } = capa;
+      const cor = d.color;
+      pintar.push(() => {
+        ctxCapas.globalAlpha = alfa;
+        // a moldura leva a cor do ponto: a capa não apaga de qual podcast é
+        ctxCapas.fillStyle = cor;
+        retangulo(ctxCapas, p.x - w / 2 - 1.5, p.y - h / 2 - 1.5, w + 3, h + 3, 2.5);
+        ctxCapas.fill();
+        ctxCapas.drawImage(img, p.x - w / 2, p.y - h / 2, w, h);
+      });
     }
+    if (todas) pintar.reverse();
+    for (const pinta of pintar) pinta();
     // o livro marcado mostra a capa do tamanho que for
     const doMarcado = marcado && !foco ? capaDaChave.get(marcado) : undefined;
     if (doMarcado) {
@@ -652,6 +719,7 @@ export function criaMotor({
     },
     filtra(novo) {
       filtro = novo;
+      noFiltro = novo !== null && novo >= 0 ? pesosDoPodcast(novo) : null;
       renderer.refresh();
     },
     tempo(periodo, opcoes) {
@@ -689,6 +757,10 @@ export function criaMotor({
         { ratio: limita(camera.ratio / vezes, 0.012, 1.5) },
         { duration: 280, easing: "quadraticOut" }
       );
+    },
+    capas(nova) {
+      enfase = limita(nova, 0, 1);
+      redesenha();
     },
     recentra() {
       camera.animate({ x: 0.5, y: 0.5, ratio: ratioInicial }, { duration: 600, easing: "cubicInOut" });

@@ -8,7 +8,8 @@ import type { TextosTeia } from "@/lib/teiaTextos";
 /**
  * Os números em volta da teia, só em tela larga (sobra espaço dos dois lados
  * do desenho): à direita, os mais citados (livros, autores e convidados); à
- * esquerda, o tamanho do acervo e as citações por ano.
+ * esquerda, o tamanho do acervo, as citações por ano e, se couber, os livros
+ * que chegaram na última semana.
  *
  * Os dois acompanham o filtro da legenda: com um podcast aceso, contam só o
  * que saiu dele. "Mais citado" segue a régua dos rankings do site: citação do
@@ -219,6 +220,7 @@ export function PainelAnos({
   filtro,
   t,
   escolheAno,
+  rodape,
   className = "",
 }: {
   grafo: GrafoTeia;
@@ -227,6 +229,8 @@ export function PainelAnos({
   t: TextosTeia;
   /** Tocar numa coluna deixa na teia só aquele ano. */
   escolheAno: (ano: number) => void;
+  /** O que vai no pé do cartão: o bloco do que chegou na semana, quando cabe. */
+  rodape?: React.ReactNode;
   className?: string;
 }) {
   const [sobre, setSobre] = useState<number | null>(null);
@@ -286,7 +290,7 @@ export function PainelAnos({
       <p className="text-[11px] text-muted leading-snug mt-1.5 h-4 truncate" aria-live="polite">
         {emFoco ? t.paineis.doAno(emFoco.ano, emFoco.citacoes, emFoco.eps) : t.paineis.porAnoDica}
       </p>
-      <div className="flex items-end gap-[2px] h-[88px] mt-2 border-b border-border" onMouseLeave={() => setSobre(null)}>
+      <div className="flex items-end gap-[2px] h-[64px] mt-2 border-b border-border" onMouseLeave={() => setSobre(null)}>
         {anos.map((a) => (
           // o alvo é a faixa inteira do ano, não só a coluna
           <button
@@ -325,6 +329,197 @@ export function PainelAnos({
           </span>
         ))}
       </div>
+      {rodape}
     </section>
+  );
+}
+
+// ------------------------------------------------------------------ o que chegou
+
+/** Capas por fileira: 7 de 34 px cabem nos 300 px do painel. */
+const POR_FILEIRA = 7;
+
+function dataDeDiasAtras(dias: number) {
+  const d = new Date();
+  d.setDate(d.getDate() - dias);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+/**
+ * Os livros citados nos episódios dos últimos 7 dias, pela capa: é o que
+ * mostra que a teia é viva (as rotinas extraem episódio novo todo dia). Semana
+ * sem episódio, o que acontece com um podcast só aceso, vira o mês; mês vazio,
+ * o bloco some. A contagem ao lado do título abre o período, que tem a lista
+ * inteira. Mora no pé do cartão dos anos (`rodape`): com caixa própria não
+ * cabia entre o gráfico e a legenda numa tela de 800 px de altura.
+ *
+ * O episódio e quem citou aparecem num balão ao lado, com o mouse (ou o foco)
+ * na capa: em linhas dentro do bloco não cabiam, e o balão sai pra cima da
+ * teia, onde há espaço.
+ */
+export function PainelRecentes({
+  grafo,
+  viz,
+  filtro,
+  t,
+  fileiras,
+  abre,
+  realca,
+  verTodos,
+  className = "",
+}: {
+  grafo: GrafoTeia;
+  viz: Vizinhanca;
+  filtro: Filtro;
+  t: TextosTeia;
+  /** Quantas fileiras de capas cabem (1 ou 2). */
+  fileiras: number;
+  abre: (e: EscolhaTeia) => void;
+  realca: (p: PontoTeia | null) => void;
+  /** Abre o período dos últimos `dias` dias. */
+  verTodos: (dias: number) => void;
+  className?: string;
+}) {
+  const [sobre, setSobre] = useState<number | null>(null);
+  const recentes = useMemo(() => {
+    const doFiltro = (j: number) => filtro === null || filtro < 0 || grafo.eps[j][5] === filtro;
+    for (const dias of [7, 30]) {
+      const desde = dataDeDiasAtras(dias);
+      // do episódio mais novo pro mais velho
+      const eps = grafo.eps
+        .map((e, j) => ({ j, data: String(e[6] || "") }))
+        .filter((x) => x.data >= desde && doFiltro(x.j))
+        .sort((a, b) => b.data.localeCompare(a.data));
+      const livros: number[] = [];
+      // livro → [episódio, quem citou] de cada citação no período, a mais nova primeiro
+      const onde = new Map<number, [number, number][]>();
+      for (const { j } of eps)
+        for (const [i, , quem] of viz.livrosDoEp[j]) {
+          if (filtro === -1 && bits(grafo.livros[i][8]) < 2) continue;
+          if (!onde.has(i)) {
+            onde.set(i, []);
+            livros.push(i);
+          }
+          onde.get(i)!.push([j, quem]);
+        }
+      if (livros.length > 0) return { dias, livros, onde, eps: eps.length, ultimo: eps[0].data };
+    }
+    return null;
+  }, [grafo, viz, filtro]);
+
+  if (!recentes) return null;
+  // primeiro os que têm capa: o bloco é pra ser visto
+  const comCapa = recentes.livros.filter((i) => grafo.livros[i][5]);
+  const semCapa = recentes.livros.filter((i) => !grafo.livros[i][5]);
+  const mostrados = [...comCapa, ...semCapa].slice(0, POR_FILEIRA * fileiras);
+
+  const resumo = `${t.paineis.chegouResumo(recentes.livros.length, recentes.eps)} · ${t.paineis.ultimoEpisodio(t.dataCurta(recentes.ultimo))}`;
+  /** A citação mais nova do livro no período: episódio, quem citou e quantas outras houve. */
+  const citacao = (i: number) => {
+    const lista = recentes.onde.get(i) ?? [];
+    const [j, quem] = lista[0] ?? [-1, -1];
+    return { j, quem: quem >= 0 ? grafo.pessoas[quem] : null, outras: new Set(lista.map((c) => c[0])).size - 1 };
+  };
+  const foco = sobre !== null && mostrados.includes(sobre) ? { i: sobre, ...citacao(sobre) } : null;
+  return (
+    <div data-recentes="" className={`relative border-t border-border mt-4 pt-3.5 ${className}`}>
+      <div className="flex items-baseline justify-between gap-3">
+        <h2 className={`${ROTULO} flex items-center gap-2`}>
+          {/* o ponto pulsando: tem coisa nova */}
+          <span className="relative flex h-2 w-2" aria-hidden="true">
+            <span className="absolute inline-flex h-full w-full rounded-full bg-chart opacity-60 animate-ping" />
+            <span className="relative inline-flex h-2 w-2 rounded-full bg-chart" />
+          </span>
+          {t.paineis.chegou(recentes.dias)}
+        </h2>
+        <button
+          type="button"
+          onClick={() => verTodos(recentes.dias)}
+          title={resumo}
+          aria-label={`${resumo}. ${t.paineis.verTodos}`}
+          className="shrink-0 text-[11px] text-accent-light hover:underline"
+        >
+          {t.livros(recentes.livros.length)} ›
+        </button>
+      </div>
+      <div
+        className="grid grid-cols-7 gap-[5px] mt-3"
+        onMouseLeave={() => {
+          setSobre(null);
+          realca(null);
+        }}
+      >
+        {mostrados.map((i) => {
+          const capa = urlDaCapa(grafo.livros[i][5]);
+          const mascara = grafo.livros[i][8];
+          const c = citacao(i);
+          return (
+            <button
+              key={i}
+              type="button"
+              onClick={() => abre({ tipo: "l", i })}
+              onMouseEnter={() => {
+                setSobre(i);
+                realca({ tipo: "l", i });
+              }}
+              onFocus={() => setSobre(i)}
+              onBlur={() => setSobre(null)}
+              // o balão ao lado diz o mesmo pra quem vê; isto é pro leitor de tela
+              aria-label={[
+                grafo.livros[i][2],
+                c.quem && t.paineis.citadoPor(c.quem),
+                c.j >= 0 && grafo.eps[c.j][2],
+              ]
+                .filter(Boolean)
+                .join(". ")}
+              className="relative block aspect-[2/3] rounded-[3px] overflow-hidden hover:-translate-y-0.5 transition-transform"
+              style={{
+                // sem capa, a cor que o livro tem na teia
+                background: bits(mascara) > 1 ? COR_PONTE : grafo.podcasts[Math.log2(mascara)].cor,
+                opacity: capa ? 1 : 0.5,
+              }}
+            >
+              {capa && <img src={capa} alt="" loading="lazy" className="absolute inset-0 w-full h-full object-cover" />}
+            </button>
+          );
+        })}
+      </div>
+
+      {/* o balão: o livro, quem citou e em que episódio. Sai pro lado, por cima da teia */}
+      {foco && foco.j >= 0 && (
+        <div
+          aria-hidden="true"
+          className={`${CAIXA} pointer-events-none absolute z-30 left-[calc(100%+28px)] bottom-0 w-[290px] p-3.5`}
+          // opaco, pra ler por cima da teia. --tema-card e não --color-card: esta
+          // é resolvida na raiz do site, com o tema claro
+          style={{ background: "var(--tema-card)" }}
+        >
+          <div className="flex gap-3">
+            {urlDaCapa(grafo.livros[foco.i][5]) && (
+              <img src={urlDaCapa(grafo.livros[foco.i][5])!} alt="" className="w-11 shrink-0 self-start rounded-[3px]" />
+            )}
+            <div className="min-w-0">
+              <p className="font-serif text-[15px] font-semibold leading-tight line-clamp-2">{grafo.livros[foco.i][2]}</p>
+              {grafo.livros[foco.i][3] !== 0 && (
+                <p className="text-xs text-muted truncate mt-0.5">{grafo.livros[foco.i][3]}</p>
+              )}
+            </div>
+          </div>
+          {foco.quem && <p className="text-xs font-semibold leading-snug mt-3">{t.paineis.citadoPor(foco.quem)}</p>}
+          <p className={`flex items-start gap-2 text-xs text-foreground/85 leading-snug ${foco.quem ? "mt-1" : "mt-3"}`}>
+            <span
+              className="inline-block w-2.5 h-2.5 mt-[3px] rounded-full shrink-0"
+              style={{ background: grafo.podcasts[grafo.eps[foco.j][5]].cor }}
+            />
+            <span className="line-clamp-2">{grafo.eps[foco.j][2]}</span>
+          </p>
+          <p className="text-[11px] text-muted leading-snug mt-1.5 pl-[18px]">
+            {nomeCurto(grafo.podcasts[grafo.eps[foco.j][5]].nome)}
+            {t.dataCurta(grafo.eps[foco.j][6]) && ` · ${t.dataCurta(grafo.eps[foco.j][6])}`}
+            {foco.outras > 0 && ` · ${t.paineis.eMaisEpisodios(foco.outras)}`}
+          </p>
+        </div>
+      )}
+    </div>
   );
 }

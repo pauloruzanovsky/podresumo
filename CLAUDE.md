@@ -267,10 +267,21 @@ checks. Etapa nova do pipeline registra ali com `etapas.registra(tipo, ...)`.
   - Números em volta, só em tela larga (1400×660 ou mais;
     `components/teia/Paineis.tsx`): à direita os mais citados (livros,
     autores, convidados), à esquerda o tamanho do acervo e as citações por
-    ano (tocar num ano abre o período). Acompanham o filtro da legenda e saem
+    ano (tocar num ano abre o período) e, quando cabe entre o gráfico e a
+    legenda, "Chegou esta semana": as capas dos livros dos episódios dos
+    últimos 7 dias (sem episódio na semana, vira o mês), com um balão ao
+    lado dizendo quem citou e em que episódio. Acompanham o filtro da legenda e saem
     de cena no passeio; o cartão abre no lugar do ranking. Um botão junto do
     zoom esconde os dois. No ranking por podcast o livro do apresentador não
     conta no programa dele (`grafo.casa`).
+  - Tamanho das capas na teia inteira: acompanha o ponto, com piso de 17 px,
+    vezes (citações ÷ 20) elevado a `ENFASE_DAS_CAPAS` (`motor.ts`; 0,35 em
+    29/11/2026, escolhido pelo Paulo). `?ajuste=1` no endereço mostra um
+    controle deslizante pra experimentar outro valor olhando a teia.
+  - Com um podcast aceso na legenda, o tamanho do livro (ponto, capa e nome)
+    conta só as citações daquele podcast (`pesosDoPodcast` em `motor.ts`): no
+    Os Sócios o maior é Pai Rico, Pai Pobre, não a Bíblia. É automático, sem
+    botão, pra bater com o ranking ao lado, que já seguia o filtro.
   - **Em inglês: `/en/graph`** (desde 29/11/2026, a única parte do site em
     inglês; nasceu pro post no Twitter). A mesma tela (`<Teia idioma="en">`)
     com outro grafo: `teia.mjs` gera as duas variantes, e a em inglês só tem
