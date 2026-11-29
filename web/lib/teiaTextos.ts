@@ -67,6 +67,11 @@ function monta(idioma: IdiomaTeia) {
     verEstantes: en ? null : "Ver as estantes",
     dica: en ? "Every dot is a book or an episode; every thread, a mention." : "Cada ponto é um livro ou episódio; cada fio, uma citação.",
     dicaToque: en ? "Zoom in and tap a dot." : "Aproxime e toque num ponto.",
+    /** Só em tela estreita: os rankings e os gráficos em volta não cabem no celular. */
+    telaGrande: en
+      ? "There's more on a computer: rankings and charts around the graph."
+      : "No computador tem mais: rankings e gráficos em volta da teia.",
+    fecharAviso: en ? "Dismiss" : "Dispensar o aviso",
     aproximar: en ? "Zoom in" : "Aproximar",
     afastar: en ? "Zoom out" : "Afastar",
     verInteira: en ? "See the whole graph" : "Ver a teia inteira",
@@ -266,7 +271,7 @@ function monta(idioma: IdiomaTeia) {
       mostrar: en ? "Show the stats" : "Mostrar os números",
       esconder: en ? "Hide the stats" : "Esconder os números",
       maisCitados: en ? "Most mentioned" : "Mais citados",
-      abas: en ? { l: "Books", a: "Authors", p: "Guests" } : { l: "Livros", a: "Autores", p: "Convidados" },
+      abas: en ? { l: "Books", a: "Authors", p: "People" } : { l: "Livros", a: "Autores", p: "Pessoas" },
       /** O que o número de cada linha conta. */
       medida: en
         ? {
@@ -282,6 +287,11 @@ function monta(idioma: IdiomaTeia) {
       em: (podcast: string) => (en ? `on ${podcast}` : `em ${podcast}`),
       nasPontes: en ? "only books on more than one podcast" : "só livros em mais de um podcast",
       vazio: en ? "Nothing here." : "Nada por aqui.",
+      /** Citações em que a extração não soube dizer quem falou (`quem_citou` nulo). */
+      semQuemCitou: (v: number) =>
+        en
+          ? `+ ${n(v)} ${v === 1 ? "mention" : "mentions"} where the transcript doesn't make clear who was speaking`
+          : `+ ${n(v)} ${v === 1 ? "citação" : "citações"} em que a transcrição não deixa claro quem falou`,
       livros: en ? "books" : "livros",
       episodios: en ? "episodes" : "episódios",
       citacoes: en ? "mentions" : "citações",

@@ -7,12 +7,13 @@ import type { TextosTeia } from "@/lib/teiaTextos";
 
 /**
  * Os números em volta da teia, só em tela larga (sobra espaço dos dois lados
- * do desenho): à direita, os mais citados (livros, autores e convidados); à
+ * do desenho): à direita, os mais citados (livros e autores) e quem mais cita; à
  * esquerda, o tamanho do acervo, as citações por ano e, se couber, os livros
  * que chegaram na última semana.
  *
  * Os dois acompanham o filtro da legenda: com um podcast aceso, contam só o
- * que saiu dele. "Mais citado" segue a régua dos rankings do site: citação do
+ * que saiu dele. O ranking acompanha também o período: com 2021 escolhido, é
+ * o ranking de 2021, e o gráfico por ano apaga os anos de fora. "Mais citado" segue a régua dos rankings do site: citação do
  * autor no próprio podcast não conta (`grafo.casa`).
  *
  * Desenho: uma medida só por gráfico, numa cor só (`bg-chart`, a cor de
@@ -22,20 +23,37 @@ import type { TextosTeia } from "@/lib/teiaTextos";
 
 /** null = tudo; -1 = só os livros em mais de um podcast; senão, o índice do podcast. */
 type Filtro = number | null;
+/** Datas de lançamento do episódio, "AAAA-MM-DD"; null = desde sempre. */
+type Periodo = { de: string; ate: string } | null;
+
+/** O episódio foi lançado dentro do período? */
+function dentroDe(g: GrafoTeia, periodo: Periodo) {
+  return (j: number) => {
+    if (!periodo) return true;
+    const data = String(g.eps[j][6] || "");
+    return data >= periodo.de && data <= periodo.ate;
+  };
+}
 
 const CAIXA = "rounded-3xl bg-card/75 backdrop-blur-md border border-border shadow-[0_16px_40px_-16px_rgba(0,0,0,0.7)]";
 const ROTULO = "text-[11px] font-semibold uppercase tracking-widest text-muted";
 
-/** Em quantos episódios o livro conta, dentro do filtro. */
-function contaDoLivro(g: GrafoTeia, viz: Vizinhanca, filtro: Filtro) {
+/** Em quantos episódios o livro conta, dentro do filtro e do período. */
+function contaDoLivro(g: GrafoTeia, viz: Vizinhanca, filtro: Filtro, periodo: Periodo) {
+  const dentro = dentroDe(g, periodo);
   return (i: number) => {
     const l = g.livros[i];
-    if (filtro === null) return l[7];
-    if (filtro === -1) return bits(l[8]) > 1 ? l[7] : 0;
-    // o livro do apresentador não conta no podcast dele
-    if ((g.casa?.[i] ?? 0) & (1 << filtro)) return 0;
+    if (filtro === -1 && bits(l[8]) < 2) return 0;
+    // sem recorte, a conta já vem pronta do build
+    if (!periodo && (filtro === null || filtro === -1)) return l[7];
+    const casa = g.casa?.[i] ?? 0;
     let n = 0;
-    for (const [j] of viz.epsDoLivro[i]) if (g.eps[j][5] === filtro) n += 1;
+    for (const [j] of viz.epsDoLivro[i]) {
+      const p = g.eps[j][5];
+      // o livro do apresentador não conta no podcast dele
+      if ((filtro !== null && filtro >= 0 && p !== filtro) || casa & (1 << p) || !dentro(j)) continue;
+      n += 1;
+    }
     return n;
   };
 }
@@ -62,8 +80,9 @@ interface Linha {
 }
 const QUANTOS = 10;
 
-function ranking(g: GrafoTeia, viz: Vizinhanca, filtro: Filtro, aba: Aba): Linha[] {
-  const conta = contaDoLivro(g, viz, filtro);
+function ranking(g: GrafoTeia, viz: Vizinhanca, filtro: Filtro, periodo: Periodo, aba: Aba): Linha[] {
+  const conta = contaDoLivro(g, viz, filtro, periodo);
+  const dentro = dentroDe(g, periodo);
   if (aba === "l")
     return g.livros
       .map((l, i) => ({ i, n: conta(i) }))
@@ -92,35 +111,58 @@ function ranking(g: GrafoTeia, viz: Vizinhanca, filtro: Filtro, aba: Aba): Linha
       .map(([nome, n]) => ({ chave: `a${nome}`, nome, n, abre: { tipo: "a", nome } }));
   }
 
-  // Convidado, não apresentador: quem cita em dezenas de episódios é da casa
-  // (a mesma régua do passeio). Conta os livros diferentes que a pessoa citou.
-  const convidados = new Set<number>();
-  for (const e of g.eps) for (const quem of e[7]) convidados.add(quem);
+  // Pessoas: quem citou, apresentador incluído (pedido do Paulo em 29/11/2026:
+  // o Bruno Perini e o Tim Ferriss têm que aparecer aqui; os rankings do resto
+  // do site seguem sem os apresentadores). Conta os livros diferentes que a
+  // pessoa citou.
   const livros = new Map<number, Set<number>>();
-  const episodios = new Map<number, Set<number>>();
   viz.epsDoLivro.forEach((lista, i) => {
     for (const [j, , quem] of lista) {
-      if (quem < 0 || !convidados.has(quem)) continue;
-      if (!episodios.has(quem)) episodios.set(quem, new Set());
-      episodios.get(quem)!.add(j);
+      if (quem < 0) continue;
       if (filtro !== null && filtro >= 0 && g.eps[j][5] !== filtro) continue;
       if (filtro === -1 && bits(g.livros[i][8]) < 2) continue;
+      if (!dentro(j)) continue;
       if (!livros.has(quem)) livros.set(quem, new Set());
       livros.get(quem)!.add(i);
     }
   });
   return [...livros.entries()]
-    .filter(([quem]) => (episodios.get(quem)?.size ?? 0) <= 30)
     .map(([quem, s]) => ({ quem, n: s.size }))
     .sort((a, b) => b.n - a.n)
     .slice(0, QUANTOS)
     .map(({ quem, n }) => ({ chave: `p${quem}`, nome: g.pessoas[quem], n, abre: { tipo: "p", i: quem } }));
 }
 
+/**
+ * Quantas citações do recorte não têm quem citou. A transcrição não identifica
+ * quem fala, e a extração só preenche o nome quando a conversa deixa claro
+ * (pipeline/transform/claude.py: "um null é melhor que um nome errado"); numa
+ * conversa a três, costuma ficar tudo sem nome. São ~4% do acervo, mas numa
+ * semana podem ser um episódio inteiro, e sem este aviso o ranking de pessoas
+ * parece ter esquecido alguém. Devolve a conta por podcast: sem o nome de
+ * quem falou, o que dá pra dizer é em que programa foi.
+ */
+function semQuemCitou(g: GrafoTeia, viz: Vizinhanca, filtro: Filtro, periodo: Periodo) {
+  const dentro = dentroDe(g, periodo);
+  const porPodcast = g.podcasts.map(() => 0);
+  viz.epsDoLivro.forEach((lista, i) => {
+    if (filtro === -1 && bits(g.livros[i][8]) < 2) return;
+    for (const [j, , quem] of lista)
+      if (quem < 0 && (filtro === null || filtro < 0 || g.eps[j][5] === filtro) && dentro(j))
+        porPodcast[g.eps[j][5]] += 1;
+  });
+  return porPodcast
+    .map((n, k) => ({ k, n }))
+    .filter((x) => x.n > 0)
+    .sort((a, b) => b.n - a.n);
+}
+
 export function PainelRankings({
   grafo,
   viz,
   filtro,
+  periodo = null,
+  nomeDoPeriodo,
   t,
   abre,
   realca,
@@ -129,17 +171,26 @@ export function PainelRankings({
   grafo: GrafoTeia;
   viz: Vizinhanca;
   filtro: Filtro;
+  /** Com um período escolhido, o ranking é o dele. */
+  periodo?: Periodo;
+  /** "nos últimos 7 dias", "de 1 de jan. a 31 de dez. de 2021": vai na linha que explica o número. */
+  nomeDoPeriodo?: string;
   t: TextosTeia;
   abre: (e: EscolhaTeia) => void;
   realca: (p: PontoTeia | null) => void;
   className?: string;
 }) {
   const [aba, setAba] = useState<Aba>("l");
-  const linhas = useMemo(() => ranking(grafo, viz, filtro, aba), [grafo, viz, filtro, aba]);
+  const linhas = useMemo(() => ranking(grafo, viz, filtro, periodo, aba), [grafo, viz, filtro, periodo, aba]);
   const maior = linhas[0]?.n ?? 1;
+  const semNome = useMemo(
+    () => (aba === "p" ? semQuemCitou(grafo, viz, filtro, periodo) : []),
+    [grafo, viz, filtro, periodo, aba]
+  );
   const cor = corDoFiltro(grafo, filtro);
   const recorte =
-    filtro === null ? "" : filtro === -1 ? ` · ${t.paineis.nasPontes}` : ` · ${t.paineis.em(nomeCurto(grafo.podcasts[filtro].nome))}`;
+    (filtro === null ? "" : filtro === -1 ? ` · ${t.paineis.nasPontes}` : ` · ${t.paineis.em(nomeCurto(grafo.podcasts[filtro].nome))}`) +
+    (periodo && nomeDoPeriodo ? ` · ${nomeDoPeriodo}` : "");
 
   return (
     <section className={`${CAIXA} flex flex-col p-4 ${className}`} aria-label={t.paineis.maisCitados}>
@@ -205,6 +256,23 @@ export function PainelRankings({
           );
         })}
       </ol>
+      {semNome.length > 0 && (
+        <div className="shrink-0 mt-2 pt-2.5 border-t border-border">
+          <p className="text-[11px] text-muted leading-snug">
+            {t.paineis.semQuemCitou(semNome.reduce((soma, x) => soma + x.n, 0))}
+          </p>
+          {/* pelo menos o programa em que foi */}
+          <ul className="flex flex-wrap gap-x-3 gap-y-1 mt-1.5">
+            {semNome.map(({ k, n }) => (
+              <li key={k} className="flex items-center gap-1.5 text-[11px] text-foreground/85">
+                <span className="inline-block w-2 h-2 rounded-full shrink-0" style={{ background: grafo.podcasts[k].cor }} />
+                {nomeCurto(grafo.podcasts[k].nome)}
+                <span className="font-semibold tabular-nums">{t.n(n)}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
     </section>
   );
 }
@@ -221,6 +289,7 @@ export function PainelAnos({
   t,
   escolheAno,
   rodape,
+  periodo = null,
   className = "",
 }: {
   grafo: GrafoTeia;
@@ -231,6 +300,8 @@ export function PainelAnos({
   escolheAno: (ano: number) => void;
   /** O que vai no pé do cartão: o bloco do que chegou na semana, quando cabe. */
   rodape?: React.ReactNode;
+  /** Com um período escolhido, as colunas dos anos de fora ficam apagadas. */
+  periodo?: Periodo;
   className?: string;
 }) {
   const [sobre, setSobre] = useState<number | null>(null);
@@ -314,7 +385,10 @@ export function PainelAnos({
             )}
             <span
               className={`block w-full max-w-[20px] rounded-t-[4px] transition-opacity ${cor ? "" : "bg-chart"} ${
-                sobre !== null && sobre !== a.ano ? "opacity-40" : ""
+                (sobre !== null && sobre !== a.ano) ||
+                (sobre === null && periodo && (`${a.ano}-12-31` < periodo.de || `${a.ano}-01-01` > periodo.ate))
+                  ? "opacity-40"
+                  : ""
               }`}
               style={{ height: a.citacoes > 0 ? `${Math.max(2, (a.citacoes / maior) * 82)}%` : 0, background: cor }}
             />

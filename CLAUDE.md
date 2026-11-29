@@ -266,12 +266,16 @@ checks. Etapa nova do pipeline registra ali com `etapas.registra(tipo, ...)`.
     saíam fora do lugar.
   - Números em volta, só em tela larga (1400×660 ou mais;
     `components/teia/Paineis.tsx`): à direita os mais citados (livros,
-    autores, convidados), à esquerda o tamanho do acervo e as citações por
+    autores) e quem mais cita (pessoas, **com os apresentadores**, a pedido do
+    Paulo: é onde o Perini aparece), à esquerda o tamanho do acervo e as citações por
     ano (tocar num ano abre o período) e, quando cabe entre o gráfico e a
     legenda, "Chegou esta semana": as capas dos livros dos episódios dos
     últimos 7 dias (sem episódio na semana, vira o mês), com um balão ao
     lado dizendo quem citou e em que episódio. Acompanham o filtro da legenda e saem
-    de cena no passeio; o cartão abre no lugar do ranking. Um botão junto do
+    de cena no passeio; o cartão abre no lugar do ranking. Com um período
+    escolhido o ranking fica e vira o ranking do período (a lista inteira
+    abre por "Ver a lista"). No celular nada disso cabe: um aviso
+    dispensável sugere abrir no computador. Um botão junto do
     zoom esconde os dois. No ranking por podcast o livro do apresentador não
     conta no programa dele (`grafo.casa`).
   - Tamanho das capas na teia inteira: acompanha o ponto, com piso de 17 px,

@@ -72,6 +72,18 @@ function margemDoCartao(caixa: HTMLElement | null): Margem {
   if (window.matchMedia("(min-width: 640px)").matches) return { direita: 400, baixo: 0, cima: 60 };
   return { direita: 0, baixo: (caixa?.clientHeight ?? 600) * 0.56, cima: 104 };
 }
+/** A tela em que cabem os números em volta da teia (components/teia/Paineis). */
+const TELA_LARGA = "(min-width: 1400px) and (min-height: 660px)";
+/**
+ * A lista do período abre sozinha? No computador sim, ao lado da teia; no
+ * celular ela cobriria o desenho. E em tela larga com os painéis ligados
+ * também não: o ranking, que fica no mesmo canto, já mostra os primeiros do
+ * período, e "Ver a lista" na barra abre a lista inteira.
+ */
+function abreALista(paineisLigados: boolean) {
+  if (!window.matchMedia("(min-width: 640px)").matches) return false;
+  return !(paineisLigados && window.matchMedia(TELA_LARGA).matches);
+}
 /** Sem cartão: sobram a busca em cima e a barra de baixo. */
 const MARGEM_DO_PASSEIO: Margem = { direita: 0, baixo: 230, cima: 110 };
 const MARGEM_DO_PERIODO: Margem = { direita: 0, baixo: 170, cima: 110 };
@@ -1290,11 +1302,21 @@ export default function Teia({ meta, idioma = "pt" }: { meta: MetaTeia; idioma?:
   // Controle de teste, só com ?ajuste=1 no endereço: o quanto a capa do livro
   // mais citado cresce além das outras (motor.capas). Serve pra escolher o
   // valor de ENFASE_DAS_CAPAS olhando a teia.
+  // No celular não cabem os números em volta, e a teia fica bem mais pobre:
+  // um aviso sugere a tela grande. Quem dispensa não vê de novo neste aparelho.
+  const [avisoDaTela, setAvisoDaTela] = useState(false);
+  useEffect(() => {
+    try {
+      setAvisoDaTela(window.localStorage.getItem("teia-aviso-da-tela") !== "visto");
+    } catch {
+      // navegação privada pode barrar o localStorage: sem aviso, sem erro
+    }
+  }, []);
   const [ajuste, setAjuste] = useState(false);
   const [enfase, setEnfase] = useState(ENFASE_DAS_CAPAS);
   useEffect(() => setAjuste(new URLSearchParams(window.location.search).has("ajuste")), []);
   useEffect(() => {
-    const tela = window.matchMedia("(min-width: 1400px) and (min-height: 660px)");
+    const tela = window.matchMedia(TELA_LARGA);
     const mede = () => setLargo(tela.matches);
     mede();
     tela.addEventListener("change", mede);
@@ -1392,7 +1414,7 @@ export default function Teia({ meta, idioma = "pt" }: { meta: MetaTeia; idioma?:
         else if (inicial.periodo) {
           setBarraDoTempo(true);
           setPeriodo(inicial.periodo);
-          setListaAberta(window.matchMedia("(min-width: 640px)").matches);
+          setListaAberta(abreALista(true));
           setTocou(true);
         }
       } catch (erro) {
@@ -1529,8 +1551,7 @@ export default function Teia({ meta, idioma = "pt" }: { meta: MetaTeia; idioma?:
     setTocando(false);
     escolhe(null);
     setPeriodo(novo);
-    // no computador a lista já abre ao lado; no celular ela cobriria a teia
-    setListaAberta(Boolean(novo) && window.matchMedia("(min-width: 640px)").matches);
+    setListaAberta(Boolean(novo) && abreALista(paineis));
   };
 
   useEffect(() => {
@@ -1621,11 +1642,11 @@ export default function Teia({ meta, idioma = "pt" }: { meta: MetaTeia; idioma?:
   const livre = pronta && !escolha && passeio === null && pontas === null && !barraDoTempo;
   const passo = passeio === null ? null : passos[passeio];
   // no computador o cartão ocupa a direita: a barra de baixo se centra no que sobra
-  const aoLadoDoCartao = cartaoAberto ? "sm:right-[404px]" : "";
   // os painéis saem de cena no passeio (a câmera é a atração) e o da direita
   // cede o lugar ao cartão, que abre no mesmo canto
   const comPaineis = pronta && largo && paineis && passeio === null;
   const painelDaDireita = comPaineis && !cartaoAberto;
+  const aoLadoDoCartao = cartaoAberto ? "sm:right-[404px]" : painelDaDireita ? "sm:right-[360px]" : "";
 
   // O bloco do que chegou cabe? Mede o que sobra entre o cartão dos anos (sem
   // o bloco, que mora no pé dele) e a legenda, que fica no pé da tela e muda
@@ -1858,6 +1879,7 @@ export default function Teia({ meta, idioma = "pt" }: { meta: MetaTeia; idioma?:
                 viz={base.viz}
                 filtro={filtro}
                 t={t}
+                periodo={periodo && !tocando ? periodo : null}
                 escolheAno={(ano) => {
                   fechaCaminho();
                   setBarraDoTempo(true);
@@ -1898,6 +1920,9 @@ export default function Teia({ meta, idioma = "pt" }: { meta: MetaTeia; idioma?:
               grafo={base.grafo}
               viz={base.viz}
               filtro={filtro}
+              // na animação o período muda 10 vezes por segundo: o ranking espera ela parar
+              periodo={periodo && !tocando ? periodo : null}
+              nomeDoPeriodo={periodo ? nomeDoPeriodo(periodo, t) : undefined}
               t={t}
               abre={(e) => {
                 // como na busca: abrir um ponto solta o filtro da legenda
@@ -1931,10 +1956,36 @@ export default function Teia({ meta, idioma = "pt" }: { meta: MetaTeia; idioma?:
           )}
 
           {/* Enquanto ninguém tocou em nada: o que é isto e o que fazer */}
-          {livre && !tocou && (
-            <p className="player-entra absolute z-10 inset-x-0 bottom-[68px] sm:bottom-[76px] mx-auto w-fit max-w-[88%] px-4 py-2 rounded-full bg-card/80 backdrop-blur border border-border text-xs text-foreground/85 text-center pointer-events-none">
-              {t.dica} <span className="text-muted">{t.dicaToque}</span>
-            </p>
+          {livre && (
+            <div className="absolute z-10 inset-x-0 bottom-[68px] sm:bottom-[76px] flex flex-col items-center gap-2 px-3 pointer-events-none">
+              {/* só em tela estreita, até a pessoa dispensar */}
+              {avisoDaTela && (
+                <p className="player-entra sm:hidden pointer-events-auto flex items-center gap-2 max-w-full pl-3.5 pr-1.5 py-1.5 rounded-2xl bg-card/90 backdrop-blur border border-border text-xs leading-snug text-foreground/85">
+                  <Icone d="M4 5h16v11H4zM9 20h6M12 16v4" className="w-4 h-4 shrink-0 text-accent-light" />
+                  <span>{t.telaGrande}</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAvisoDaTela(false);
+                      try {
+                        window.localStorage.setItem("teia-aviso-da-tela", "visto");
+                      } catch {
+                        // sem localStorage o aviso volta na próxima visita
+                      }
+                    }}
+                    aria-label={t.fecharAviso}
+                    className="shrink-0 grid place-items-center w-7 h-7 rounded-full text-muted hover:text-foreground hover:bg-card-hover"
+                  >
+                    <Icone d={X} className="w-3.5 h-3.5" />
+                  </button>
+                </p>
+              )}
+              {!tocou && (
+                <p className="player-entra w-fit max-w-[88%] px-4 py-2 rounded-full bg-card/80 backdrop-blur border border-border text-xs text-foreground/85 text-center">
+                  {t.dica} <span className="text-muted">{t.dicaToque}</span>
+                </p>
+              )}
+            </div>
           )}
 
           {/* A barra de baixo: os três jeitos de olhar a teia além de tocar nela */}
