@@ -20,12 +20,48 @@ interface CapaRecente {
  * "teia": dentro do balão que o botão "Newsletter" abre na teia, que cobre a
  *         tela inteira e esconde o rodapé. Sem caixa própria: o balão é a caixa.
  */
+export interface TextosNewsletter {
+  /** Título e linha de apoio: só a variante "teia" usa (as outras têm os seus). */
+  titulo: string;
+  texto: string;
+  campo: string;
+  exemplo: string;
+  enviar: string;
+  enviando: string;
+  okTitulo: string;
+  okTexto: string;
+  erro: string;
+  semConexao: string;
+}
+
+const EM_PORTUGUES: TextosNewsletter = {
+  titulo: "Os livros novos, toda semana",
+  texto: "Um e-mail por semana, com a fala de quem citou e o minuto pra ouvir.",
+  campo: "Seu e-mail",
+  exemplo: "seu@email.com",
+  enviar: "Quero receber",
+  enviando: "Enviando…",
+  okTitulo: "Quase lá — confira seu e-mail.",
+  okTexto: "Mandamos um link de confirmação. A inscrição só vale depois do clique.",
+  erro: "Não deu pra inscrever agora. Tente de novo.",
+  semConexao: "Sem conexão. Tente de novo.",
+};
+
 export default function Newsletter({
   variante = "cartao",
   capas = [],
+  idioma = "pt",
+  textos: t = EM_PORTUGUES,
 }: {
   variante?: "cartao" | "hero" | "rodape" | "teia";
   capas?: CapaRecente[];
+  /**
+   * A língua da inscrição: "en" só na teia em inglês (/en/graph), que passa
+   * também os `textos` (lib/teiaTextos). Vai no pedido, e daí pro e-mail de
+   * confirmação e pra lista em que o contato entra (app/api/inscrever).
+   */
+  idioma?: "pt" | "en";
+  textos?: TextosNewsletter;
 }) {
   const [email, setEmail] = useState("");
   const [site, setSite] = useState(""); // armadilha pra robô
@@ -40,18 +76,18 @@ export default function Newsletter({
       const r = await fetch("/api/inscrever", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, site }),
+        body: JSON.stringify({ email, site, idioma }),
       });
       const dados = await r.json().catch(() => ({}));
       if (r.ok && dados.ok) {
         setEstado("ok");
       } else {
         setEstado("erro");
-        setErro(dados.erro ?? "Não deu pra inscrever agora. Tente de novo.");
+        setErro(dados.erro ?? t.erro);
       }
     } catch {
       setEstado("erro");
-      setErro("Sem conexão. Tente de novo.");
+      setErro(t.semConexao);
     }
   }
 
@@ -81,11 +117,9 @@ export default function Newsletter({
                 : "font-serif text-xl font-semibold"
           }
         >
-          Quase lá — confira seu e-mail.
+          {t.okTitulo}
         </p>
-        <p className={`text-muted ${rodape ? "" : "text-sm mt-1"}`}>
-          Mandamos um link de confirmação. A inscrição só vale depois do clique.
-        </p>
+        <p className={`text-muted ${rodape ? "" : "text-sm mt-1"}`}>{t.okTexto}</p>
       </div>
     );
   }
@@ -94,7 +128,7 @@ export default function Newsletter({
     // na faixa da home, sempre numa linha: a faixa precisa caber na primeira tela
     <form onSubmit={enviar} className={`flex ${hero || teia ? "flex-row" : "flex-col sm:flex-row"} gap-2`}>
       <label className="sr-only" htmlFor={`email-${variante}`}>
-        Seu e-mail
+        {t.campo}
       </label>
       <input
         id={`email-${variante}`}
@@ -103,7 +137,7 @@ export default function Newsletter({
         autoComplete="email"
         // na teia o balão abre por um toque no botão: o campo já vem pronto pra digitar
         autoFocus={teia}
-        placeholder="seu@email.com"
+        placeholder={t.exemplo}
         value={email}
         onChange={(e) => setEmail(e.target.value)}
         // na teia, 16px no celular: abaixo disso o iPhone dá zoom na página ao focar
@@ -124,7 +158,7 @@ export default function Newsletter({
         disabled={estado === "enviando"}
         className={`${rodape ? "px-4 py-2 text-xs" : teia ? "px-4 py-2 text-sm" : "px-5 py-2.5 text-sm"} bg-accent hover:bg-accent-hover text-on-accent font-semibold rounded-full transition-colors disabled:opacity-60 whitespace-nowrap`}
       >
-        {estado === "enviando" ? "Enviando…" : "Quero receber"}
+        {estado === "enviando" ? t.enviando : t.enviar}
       </button>
     </form>
   );
@@ -176,10 +210,8 @@ export default function Newsletter({
     return (
       <div>
         {/* pr-8: o botão de fechar do balão fica no canto */}
-        <p className="font-serif text-lg font-semibold leading-tight pr-8">Os livros novos, toda semana</p>
-        <p className="text-xs text-muted mt-1 mb-3 leading-snug">
-          Um e-mail por semana, com a fala de quem citou e o minuto pra ouvir. Dá pra sair quando quiser.
-        </p>
+        <p className="font-serif text-lg font-semibold leading-tight pr-8">{t.titulo}</p>
+        <p className="text-xs text-muted mt-1 mb-3 leading-snug">{t.texto}</p>
         {formulario}
         {estado === "erro" && <p className="text-xs text-erro mt-2" role="alert">{erro}</p>}
       </div>

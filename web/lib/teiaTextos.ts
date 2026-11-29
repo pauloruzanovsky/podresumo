@@ -72,10 +72,30 @@ function monta(idioma: IdiomaTeia) {
       ? "For a better experience, open the graph on a bigger screen."
       : "Para uma experiência melhor, abra a teia numa tela maior.",
     fecharAviso: en ? "Dismiss" : "Dispensar o aviso",
-    /** Só em português: a newsletter é em português (o formulário é components/Newsletter). */
-    newsletter: en
-      ? null
-      : { botao: "Newsletter", dica: "Receber os livros novos por e-mail, toda semana", fechar: "Fechar" },
+    /**
+     * O botão ao lado da busca e o balão que ele abre. Em inglês a inscrição
+     * vai pra outra lista e recebe a edição em inglês (app/api/inscrever);
+     * `form` são os textos de components/Newsletter, que em português já os tem.
+     */
+    newsletter: {
+      botao: "Newsletter",
+      dica: en ? "Get the new books by email, every week" : "Receber os livros novos por e-mail, toda semana",
+      fechar: en ? "Close" : "Fechar",
+      form: en
+        ? {
+            titulo: "New books, every week",
+            texto: "One email a week: who mentioned each book, and the minute to hear it.",
+            campo: "Your email",
+            exemplo: "you@email.com",
+            enviar: "Sign me up",
+            enviando: "Sending…",
+            okTitulo: "Almost there — check your inbox.",
+            okTexto: "We sent you a confirmation link. You're only subscribed after the click.",
+            erro: "We couldn't sign you up right now. Try again.",
+            semConexao: "No connection. Try again.",
+          }
+        : undefined,
+    },
     aproximar: en ? "Zoom in" : "Aproximar",
     afastar: en ? "Zoom out" : "Afastar",
     verInteira: en ? "See the whole graph" : "Ver a teia inteira",

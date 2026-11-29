@@ -263,8 +263,10 @@ checks. Etapa nova do pipeline registra ali com `etapas.registra(tipo, ...)`.
     os fios passava de 1 MB, medir antes de pôr detalhe).
   - Newsletter na teia: o botão ao lado da busca (só o envelope no celular)
     abre um balão com o formulário (`<Newsletter variante="teia">`), porque a
-    teia cobre a tela e esconde o rodapé. Só em português: em `/en/graph` não
-    aparece (`t.newsletter` é null).
+    teia cobre a tela e esconde o rodapé. Em `/en/graph` o balão é em inglês e
+    a inscrição vai pra lista em inglês; lá o botão só aparece com
+    `RESEND_SEGMENT_ID_EN` na Vercel (a página é estática: variável nova pede
+    deploy novo).
   - Camada criada com `renderer.createCanvas` precisa de tamanho de tela
     posto à mão (o sigma só cuida das dele): sem isso, em celular as capas
     saíam fora do lugar.
@@ -320,7 +322,12 @@ checks. Etapa nova do pipeline registra ali com `etapas.registra(tipo, ...)`.
 - Newsletter: inscrição em `/api/inscrever` manda o link assinado
   (`lib/confirmacao.ts`); o contato só entra no segmento do Resend pelo botão de
   `/confirmar`. Precisa de `RESEND_API_KEY`, `RESEND_SEGMENT_ID` e
-  `NEWSLETTER_SEGREDO`.
+  `NEWSLETTER_SEGREDO`. Inscrição em inglês (só pela teia em `/en/graph`,
+  desde 29/11/2026): o pedido leva `idioma: "en"`, o e-mail de confirmação sai
+  em inglês, o link assinado carrega a língua e abre `/en/confirm`, e o
+  contato entra em outro segmento, `RESEND_SEGMENT_ID_EN`. A edição em inglês
+  ainda não existe: `flows.newsletter` só monta e envia a do segmento em
+  português.
 - Afiliado Amazon: `NEXT_PUBLIC_AMAZON_TAG` na Vercel (`AMAZON_TAG` no
   pipeline, pra newsletter). A loja dos EUA é outra conta (Amazon Associates
   US) e outra variável, `NEXT_PUBLIC_AMAZON_TAG_US`: com ela aparece o segundo

@@ -1272,7 +1272,16 @@ function Icone({ d, className = "w-4 h-4" }: { d: string; className?: string }) 
 }
 const X = "M6 6l12 12M18 6L6 18";
 
-export default function Teia({ meta, idioma = "pt" }: { meta: MetaTeia; idioma?: IdiomaTeia }) {
+export default function Teia({
+  meta,
+  idioma = "pt",
+  newsletter: comNewsletter = true,
+}: {
+  meta: MetaTeia;
+  idioma?: IdiomaTeia;
+  /** Falso esconde o botão da newsletter: a teia em inglês só o mostra quando a lista em inglês existe. */
+  newsletter?: boolean;
+}) {
   const t = textosTeia(idioma);
   const caixa = useRef<HTMLDivElement>(null);
   const motor = useRef<MotorTeia | null>(null);
@@ -1746,8 +1755,8 @@ export default function Teia({ meta, idioma = "pt" }: { meta: MetaTeia; idioma?:
               />
             </div>
               {/* Newsletter: no celular, só o envelope ao lado da busca; em tela
-                  maior, com o nome, logo depois do campo. Só em português. */}
-              {t.newsletter && (
+                  maior, com o nome, logo depois do campo. */}
+              {comNewsletter && (
                 <button
                   type="button"
                   onClick={() => {
@@ -1768,7 +1777,7 @@ export default function Teia({ meta, idioma = "pt" }: { meta: MetaTeia; idioma?:
                 </button>
               )}
             </div>
-            {newsletter && t.newsletter && (
+            {newsletter && comNewsletter && (
               <div className="player-entra relative mt-2 rounded-2xl bg-card/95 backdrop-blur border border-border shadow-2xl p-4 select-text">
                 <button
                   type="button"
@@ -1778,7 +1787,7 @@ export default function Teia({ meta, idioma = "pt" }: { meta: MetaTeia; idioma?:
                 >
                   <Icone d={X} className="w-3.5 h-3.5" />
                 </button>
-                <Newsletter variante="teia" />
+                <Newsletter variante="teia" idioma={idioma} textos={t.newsletter.form} />
               </div>
             )}
             {buscaAberta && busca.trim().length >= 2 && (
