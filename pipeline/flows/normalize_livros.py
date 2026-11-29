@@ -40,6 +40,8 @@ from dotenv import load_dotenv
 load_dotenv()
 
 from load.supabase import supabase, todas
+# as grafias de pessoa conferidas à mão valem aqui também (ver monta_plano)
+from flows.normalize_pessoas import CANONICO as GRAFIA_CERTA
 
 # Títulos e nomes têm acento; o console do Windows não é utf-8 por padrão.
 sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -101,6 +103,11 @@ TITLE_FIXES = {
 }
 
 AUTHOR_FIXES = {
+    # 28/11/2026: Kaufman organizou o almanaque do Munger; a extração trocou
+    # JL Collins por Jim Collins; Cunningham organizou os ensaios do Buffett
+    "Poor Charlie's Almanack": "Charlie Munger",
+    "The Simple Path to Wealth": "JL Collins",
+    "The Essays of Warren Buffett": "Warren Buffett",
     "The War of Art": "Steven Pressfield",
     "The Comfort Crisis": "Michael Easter",
     "Almanaque de Navios": "Eric Jorgenson",
@@ -270,6 +277,329 @@ ALIASES = [
     ["The Oxygen Advantage", "Oxygen Advantage"],
     ["The Ethnopharmacologic Search for Psychoactive Drugs",
      "Ethnopharmacologic Search for Psychoactive Drugs"],
+    # 28/11/2026: levantamento de duplicatas (retrato de 28/11), lido linha a
+    # linha. O primeiro título é o que fica; a entrada que fica é a mais citada.
+    # ── Estendem um grupo que JÁ existe em ALIASES (o primeiro título é o mesmo da linha existente)
+    ["Trabalhe 4 Horas por Semana", "The 4-Hour Work Week", "A Semana de Trabalho de 4 Horas"],
+    ["4 Horas para o Corpo", "O Corpo de 4 Horas"],
+    ["Rápido e Devagar", "Thinking, Fast and Slow (Rápido e Devagar)"],
+    ["Por que nós dormimos", "Por Que Dormimos"],
+    ["Princípios para Lidar com a Nova Ordem Mundial", "The Changing World Order", "Princípios para a Ordem Mundial em Mudança", "Princípios para Lidar com a Mudança na Ordem Mundial"],
+    ["Sobre a Brevidade da Vida", "The Shortness of Life", "On the Shortness of Life"],
+    ["Cartas a um Estoico", "Cartas de um Estoico", "Letters from a Stoic"],
+    ["Empresas Feitas para Durar", "Feitas para Durar"],
+    ["The Adventures of Huckleberry Finn", "As Aventuras de Huckleberry Finn", "Huckleberry Finn"],
+    ["Suma Teológica", "Summa Theologica"],
+    ["Epopeia de Gilgamesh", "Gilgamesh", "The Epic of Gilgamesh"],
+    ["Investindo em Ações no Longo Prazo", "Ações para o Longo Prazo"],
+    # ── Pares PT/EN do mesmo autor que o `titulos_alt --duplicatas` lista hoje
+    ["Em Busca de Sentido", "Man's Search for Meaning"],
+    ["A Lógica do Cisne Negro", "The Black Swan"],
+    ["Antifrágil", "Antifragile"],
+    ["O Obstáculo é o Caminho", "The Obstacle Is the Way"],
+    ["Iludidos pelo Acaso", "Iludido pelo Acaso", "Fooled by Randomness"],
+    ["Cinquenta Tons de Cinza", "Fifty Shades of Grey"],
+    ["O Alquimista", "The Alchemist"],
+    ["Os 7 Hábitos das Pessoas Altamente Eficazes", "The 7 Habits of Highly Effective People"],
+    ["O Ato Criativo", "The Creative Act", "A Arte de Criar"],
+    ["O Jeito Peter Lynch de Investir", "One Up On Wall Street"],
+    ["A Roupa Nova do Imperador", "Emperor's New Clothes"],
+    ["Zen e a Arte da Manutenção de Motocicletas", "Zen and the Art of Motorcycle Maintenance"],
+    ["Os Quatro Compromissos", "The Four Agreements"],
+    ["Rei Lear", "King Lear"],
+    ["Comece pelo Porquê", "Start with Why"],
+    ["Prisioneiros da Geografia", "Prisoners of Geography"],
+    ["Jogo Infinito", "The Infinite Game"],
+    ["Tempo de Vida", "Lifespan"],
+    ["Desafio aos Deuses", "Against the Gods"],
+    ["A Dupla Hélice", "The Double Helix"],
+    ["Orgulho e Preconceito", "Pride and Prejudice"],
+    ["Principles of Neural Science", "Principles of Neuroscience"],
+    ["A Ilha", "The Island"],
+    ["O Oráculo da Noite", "O Mensageiro da Noite"],
+    ["Planolândia", "Flatland"],
+    ["A Era das Revoluções", "The Age of Revolutions"],
+    ["Arrume Sua Cama", "Make Your Bed"],
+    ["Além da Ordem", "Beyond Order"],
+    ["Psicologia das Massas", "The Crowd"],
+    # ── Pares que dependem de unificar o autor (aliases_pessoas.txt) ou de coautoria: rodar DEPOIS do normalize_pessoas --apply
+    ["Meditações", "Meditations"],
+    ["Responsabilidade Extrema", "Extreme Ownership"],
+    ["A República", "The Republic"],
+    ["Fixe o Conhecimento", "Make It Stick"],
+    ["A Única Coisa", "The One Thing"],
+    ["Como Chegar ao Sim", "Getting to Yes"],
+    ["Canja de Galinha para a Alma", "Chicken Soup for the Soul"],
+    ["O Banquete", "Symposium"],
+    ["Ações Comuns, Lucros Extraordinários", "Common Stocks and Uncommon Profits"],
+    ["Maneiras de Amar", "Attached"],
+    ["Vencedoras por Opção", "Great by Choice"],
+    ["Se Alguém Construir Isso, Todos Morrem", "If Anyone Builds It, Everyone Dies"],
+    ["A Pretensão do Conhecimento", "The Pretence of Knowledge", "The Pretense of Knowledge"],
+    ["Os Elementos", "Elements"],
+    ["Discursos sobre a Primeira Década de Tito Lívio", "Discourses on Livy", "Comentários sobre Tito Lívio"],
+    ["Belas Maldições", "Good Omens"],
+    ["Por Que Queremos Que Você Fique Rico", "Nós Queremos Que Você Fique Rico"],
+    # ── Entrada sem autor × entrada com autor (ou as duas sem autor)
+    ["Superinteligência", "Superintelligence"],
+    ["De Zero a Um", "Zero to One"],
+    ["Pai Rico, Pai Pobre", "Rich Dad Poor Dad"],
+    ["Princípios", "Principles"],
+    ["Como Fazer Amigos e Influenciar Pessoas", "How to Win Friends and Influence People"],
+    ["O Investidor Inteligente", "The Intelligent Investor"],
+    ["Admirável Mundo Novo", "Brave New World"],
+    ["A Revolução dos Bichos", "Animal Farm"],
+    ["Fundação", "Foundation"],
+    ["Deve Ser Brincadeira, Sr. Feynman!", "O Senhor Está Brincando, Sr. Feynman!", "Surely You're Joking, Mr. Feynman!"],
+    ["A Sutil Arte de Ligar o F*da-se", "A Sutil Arte de Ligar o Foda-se", "The Subtle Art of Not Giving a F*ck", "The Subtle Art of Not Giving a Fuck"],
+    ["A Bola de Neve", "The Snowball"],
+    ["A Revolta de Atlas", "Atlas Shrugged"],
+    ["O Poder do Hábito", "The Power of Habit"],
+    ["O Corpo Guarda as Marcas", "The Body Keeps the Score"],
+    ["Guerra e Paz", "War and Peace"],
+    ["Por Que as Nações Fracassam", "Why Nations Fail"],
+    ["A Loja de Tudo", "The Everything Store"],
+    ["Os Axiomas de Zurique", "O Axioma de Zurique"],
+    ["O Conde de Monte Cristo", "The Count of Monte Cristo"],
+    ["A Arte da Negociação", "The Art of the Deal"],
+    ["Game of Thrones", "A Guerra dos Tronos"],
+    ["O Capital no Século XXI", "Capital in the Twenty-First Century"],
+    ["O Início do Infinito", "O Começo do Infinito", "The Beginning of Infinity"],
+    ["O Dilema da Inovação", "The Innovator's Dilemma"],
+    ["O Senhor das Moscas", "Lord of the Flies"],
+    ["As Portas da Percepção", "The Doors of Perception"],
+    ["O Herói de Mil Faces", "The Hero with a Thousand Faces"],
+    ["O Mais Importante para o Investidor", "The Most Important Thing"],
+    ["Ciência picareta", "Bad Science"],
+    ["As 22 Consagradas Leis do Marketing", "The 22 Immutable Laws of Marketing"],
+    ["Sidarta", "Siddhartha"],
+    ["Supere o Não", "Getting Past No"],
+    ["O Princípio 80/20", "The 80/20 Principle"],
+    ["O Ego é Seu Inimigo", "Ego Is the Enemy"],
+    ["O Nome do Vento", "The Name of the Wind"],
+    ["Os Anjos Bons da Nossa Natureza", "The Better Angels of Our Nature"],
+    ["A Startup Enxuta", "The Lean Startup"],
+    ["O Problema dos Três Corpos", "The Three-Body Problem"],
+    ["O Pequeno Príncipe", "The Little Prince"],
+    ["O Gene Egoísta", "The Selfish Gene"],
+    ["O Ponto da Virada", "The Tipping Point"],
+    ["Previsivelmente Irracional", "Predictably Irrational"],
+    ["Anna Kariênina", "Anna Karenina"],
+    ["Fronteiras do Universo", "His Dark Materials"],
+    ["O Homem Mais Rico da Babilônia", "The Richest Man in Babylon"],
+    ["Dopamina: A Molécula do Desejo", "The Molecule of More"],
+    ["O Homem que Decifrou o Mercado", "O Homem que Resolveu o Mercado", "The Man Who Solved the Market"],
+    ["Eclesiastes", "Ecclesiastes"],
+    ["A Guerra dos Chips", "Chip War", "Chip Wars"],
+    ["O Velho e o Mar", "The Old Man and the Sea"],
+    ["O Otimista Racional", "The Rational Optimist"],
+    ["Leviatã", "The Leviathan"],
+    ["Quem Pensa Enriquece", "Think and Grow Rich"],
+    ["A Bússola de Ouro", "The Golden Compass", "Northern Lights"],
+    ["Só os Paranoicos Sobrevivem", "Only the Paranoid Survive"],
+    ["Churchill's Ministry of Ungentlemanly Warfare", "Ministry of Ungentlemanly Warfare"],
+    ["O Código Da Vinci", "The Da Vinci Code"],
+    ["A Regra é Não Ter Regras", "No Rules Rules"],
+    ["Reminiscências de um Especulador Financeiro", "Reminiscências de um Operador de Bolsa", "Reminiscências de um Operador da Bolsa", "Reminiscências de um Operador de Pregão", "Reminiscências de um Operador de Ações"],
+    ["O Indivíduo Soberano", "The Sovereign Individual"],
+    ["Crônicas de Nárnia", "Nárnia"],
+    ["Medo e Delírio em Las Vegas", "Fear and Loathing in Las Vegas"],
+    ["Como Mentir com Estatística", "How to Lie with Statistics"],
+    ["O Exorcista", "The Exorcist"],
+    ["Um Conto de Natal", "A Christmas Carol"],
+    ["No Ar Rarefeito", "Into Thin Air"],
+    ["Talmude", "Talmud"],
+    ["Guinness World Records", "Guinness Book of Records", "Guinness Book"],
+    ["As Cinco Linguagens do Amor", "The Five Love Languages"],
+    ["O Drama da Criança Bem-Dotada", "The Drama of the Gifted Child"],
+    ["Posicionamento", "Positioning"],
+    ["Um passeio aleatório por Wall Street", "A Random Walk Down Wall Street"],
+    ["A Curva do Sino", "The Bell Curve"],
+    ["O Preço do Tempo", "The Price of Time"],
+    ["O Lobo da Estepe", "Steppenwolf"],
+    ["O Novo Iluminismo", "Enlightenment Now"],
+    ["A Jornada de um Banqueiro", "Jornada de Banqueiro"],
+    ["O Apanhador no Campo de Centeio", "The Catcher in the Rye"],
+    ["O Federalista", "The Federalist Papers"],
+    ["O Jeito Warren Buffett de Investir", "The Warren Buffett Way"],
+    ["A Floresta Sombria", "The Dark Forest"],
+    ["Salve-se Quem Puder", "Devil Take the Hindmost"],
+    ["Dedique-se de Coração", "Pour Your Heart Into It"],
+    ["Universidade Berkshire Hathaway", "University of Berkshire Hathaway"],
+    ["The Adventures of Tom Sawyer", "Tom Sawyer"],
+    ["Franklin and Washington", "Franklin and Washington: The Founding Partnership"],
+    ["O Milagre da Manhã", "The Miracle Morning"],
+    ["O Prometeu Americano", "American Prometheus"],
+    ["O Treinador de Um Trilhão de Dólares", "Trillion Dollar Coach"],
+    ["Crítica da Razão Pura", "Critique of Pure Reason"],
+    ["O Mundo de Gelo e Fogo", "The World of Ice and Fire"],
+    ["O Sagrado e o Profano", "The Sacred and the Profane"],
+    ["Guerrilla Financing", "Guerilla Financing"],
+    ["Hit Men", "The Hit Men"],
+    # ── Mesmo autor, sem titulo_alt ligando as duas (leitura à mão) e grafias do mesmo título
+    ["A Arte de Fazer Acontecer", "Getting Things Done"],
+    ["1,000 True Fans", "1000 True Fans"],
+    ["O Animal Moral", "The Moral Animal"],
+    ["A Geração Ansiosa", "The Anxious Generation"],
+    ["O Caminho do Homem Superior", "The Way of the Superior Man"],
+    ["Comunicação Não Violenta", "Nonviolent Communication"],
+    ["Lições da História", "The Lessons of History"],
+    ["Como Evitar Preocupações e Começar a Viver", "How to Stop Worrying and Start Living"],
+    ["A Loucura das Massas", "The Madness of Crowds"],
+    ["Uma Vida Que Vale a Pena", "The Happiness Hypothesis"],
+    ["Cem Anos de Solidão", "One Hundred Years of Solitude"],
+    ["O Mito do Empreendedor", "The E-Myth Revisited"],
+    ["O Lado Difícil das Situações Difíceis", "The Hard Thing About Hard Things"],
+    ["O Segredo", "The Secret"],
+    ["Cartas a Lucílio", "Moral Letters to Lucilius"],
+    ["A Grande Aposta", "The Big Short"],
+    ["A Negação da Morte", "The Denial of Death"],
+    ["O Poder do Agora", "The Power of Now"],
+    ["How to Make a Few Billion Dollars", "How to Make a Few Billion"],
+    ["Um Estranho numa Terra Estranha", "Stranger in a Strange Land"],
+    ["Vidas Paralelas", "Vidas Comparadas"],
+    ["Cartas aos Acionistas da Berkshire Hathaway", "Cartas de Warren Buffett aos acionistas da Berkshire Hathaway", "Cartas anuais da Berkshire Hathaway", "Berkshire Hathaway Letters to Shareholders", "Warren Buffett's Shareholder Letters", "Warren Buffett Shareholder Letters"],
+    ["Running Down a Dream", "Runnin' Down a Dream"],
+    ["Expiração", "Exhalation"],
+    ["Felicidade por Acaso", "Stumbling on Happiness"],
+    ["O Fim da História e o Último Homem", "O Fim da História"],
+    ["O Grande Gatsby", "The Great Gatsby"],
+    ["A Arte da Resiliência", "The Art of Resilience"],
+    ["A Mente Moralista", "The Righteous Mind"],
+    ["Memórias do Subsolo", "Notas do Subsolo"],
+    ["História da Guerra do Peloponeso", "A Guerra do Peloponeso"],
+    ["A Origem da Consciência na Quebra da Mente Bicameral", "The Origin of Consciousness in the Breakdown of the Bicameral Mind"],
+    ["From Strength to Strength", "Strength to Strength"],
+    ["O Projeto Desfazer", "The Undoing Project"],
+    ["Hackers & Painters", "Hackers and Painters"],
+    ["Dominando o Ciclo de Mercado", "Dominando o Ciclo do Mercado", "Mastering the Market Cycle"],
+    ["A Estrutura da Realidade", "The Fabric of Reality"],
+    ["Cartas de um Diabo a Seu Aprendiz", "The Screwtape Letters"],
+    ["A Teoria Geral do Emprego, do Juro e da Moeda", "Teoria Geral", "The General Theory of Employment, Interest and Money", "The General Theory"],
+    ["Autobiografia de Benjamin Franklin", "The Autobiography of Benjamin Franklin"],
+    ["Tribos", "Tribes"],
+    ["Ulisses", "Ulysses"],
+    ["Disciplina é Destino", "Discipline Is Destiny"],
+    ["Diário Estoico", "The Daily Stoic"],
+    ["Desbravando a Gestão de Portfólio", "Desbravando o Portfólio", "Pioneering Portfolio Management"],
+    ["Greenlights", "Green Lights"],
+    ["This Is Your Brain on Birth Control", "Your Brain on Birth Control"],
+    ["A Paisagem Moral", "The Moral Landscape"],
+    ["A Descendência do Homem", "The Descent of Man"],
+    ["Ernest Hemingway on Writing", "Hemingway on Writing"],
+    ["A Estrada", "The Road"],
+    ["O Conto da Aia", "The Handmaid's Tale"],
+    ["A Insustentável Leveza do Ser", "The Unbearable Lightness of Being"],
+    ["Cartas a um Jovem Poeta", "Letters to a Young Poet"],
+    ["Manual de Epicteto", "Enchiridion", "Encheirídion"],
+    ["Principia", "Princípios Matemáticos da Filosofia Natural"],
+    ["Cartas aos Acionistas da Amazon", "Cartas aos acionistas de Jeff Bezos", "Amazon Shareholder Letters"],
+    ["Minha Luta", "Mein Kampf"],
+    ["Das Revoluções das Esferas Celestes", "De Revolutionibus Orbium Coelestium", "De revolutionibus"],
+    ["Da Guerra", "On War"],
+    ["Count Down", "Countdown"],
+    ["Criticism Capture Is More Dangerous Than Audience Capture", "Criticism Capture Is More Warping Than Audience Capture", "Criticism Capture Is More Deranging Than Audience Capture", "Criticism Capture"],
+    ["Revolução dos Músculos", "Forever Strong"],
+    ["Alegoria da Caverna", "O Mito da Caverna"],
+    ["A Expressão das Emoções no Homem e nos Animais", "The Expression of the Emotions in Man and Animals"],
+    ["Genealogia da Moral", "The Genealogy of Morals"],
+    ["O Livro do Riso e do Esquecimento", "The Book of Laughter and Forgetting"],
+    ["O que Aprendi sobre Investimentos com Darwin", "O que eu aprendi com Charles Darwin"],
+    ["O Maior Vendedor do Mundo", "The Greatest Salesman in the World"],
+    ["Bitcoin White Paper", "White Paper do Bitcoin"],
+    ["A Era do Capitalismo de Vigilância", "The Age of Surveillance Capitalism"],
+    ["The Art of Impossible", "The Art of the Impossible"],
+    ["Meditations for Mortals", "Meditation for Mortals"],
+    ["Contra Toda Censura", "Contra Toda a Censura"],
+    ["The Easy Way to Stop Smoking", "The Easy Way to Quit Smoking"],
+    ["Ricardo III", "Richard III"],
+    ["Eu, Robô", "I, Robot"],
+    ["O Sol Também se Levanta", "The Sun Also Rises"],
+    ["For Sale: Baby Shoes, Never Worn", "For Sale, Baby Shoes, Never Worn"],
+    ["Por que é difícil fazer reformas econômicas no Brasil?", "Por que é tão difícil fazer reformas?"],
+    ["Anjos e Demônios", "Angels & Demons"],
+    ["Discursos", "Discourses"],
+    ["Poor Richard's Almanack", "Poor Richard's Almanac"],
+    ["A Lógica da Pesquisa Científica", "The Logic of Scientific Discovery"],
+    ["O Pensamento Lateral", "Lateral Thinking"],
+    ["Autoconfiança", "Self-Reliance"],
+    ["Os 11", "Os Onze"],
+    ["Uma Breve História do Tempo", "A Brief History of Time"],
+    ["Acima do Mercado", "Above The Market"],
+    ["Ser e Tempo", "Being and Time"],
+    ["Manual do Roteiro", "Screenplay"],
+    ["Onde os Sonhos Acontecem", "The Ride of a Lifetime"],
+    ["O Fim do Alzheimer", "The End of Alzheimer's"],
+    ["Era uma Vez um Sonho", "Hillbilly Elegy"],
+    ["A Ciência por Trás de Interestelar", "The Science of Interstellar"],
+    ["Ascensão e Queda das Grandes Potências", "The Rise and Fall of the Great Powers"],
+    ["Receita Previsível", "Receitas Previsíveis"],
+    ["Do Terceiro Mundo para o Primeiro", "From Third World to First"],
+    ["The 5AM Club", "The 5 AM Club"],
+    ["Carb Back-Loading", "Carb Backloading"],
+    ["How Not to Die Alone", "How to Not Die Alone"],
+    ["The Essential Scratch and Sniff Guide to Becoming a Wine Expert", "The Essential Scratch & Sniff Guide to Becoming a Wine Expert"],
+    ["The Perils of Audience Capture", "On the Perils of Audience Capture"],
+    ["Scattered Minds", "Scattered"],
+    ["O Poder da Atenção", "Attention Span"],
+    ["Justiça", "Justice"],
+    ["On the Suffering of the World", "On the Sufferings of the World"],
+    ["Courage Is Calling", "A Coragem é Chamar"],
+    ["Carta Sétima", "Carta VII"],
+    ["Carta a uma Nação Cristã", "Letter to a Christian Nation"],
+    ["Perfectly Reasonable Deviations from the Beaten Track", "Perfectly Reasonable Deviations"],
+    ["O Diário de um Mago", "The Pilgrimage"],
+    ["Colapso", "Collapse"],
+    ["Paris é uma Festa", "A Moveable Feast"],
+    ["Adeus às Armas", "A Farewell to Arms"],
+    ["Da Utilidade e Desvantagem da História para a Vida", "On the Advantage and Disadvantage of History for Life"],
+    ["As Crônicas de Gelo e Fogo", "A Song of Ice and Fire"],
+    ["O Leão, a Feiticeira e o Guarda-Roupa", "The Lion, the Witch and the Wardrobe"],
+    ["Cristianismo Puro e Simples", "Mere Christianity"],
+    ["Um Novo Mundo", "A New Earth"],
+    ["O Corredor Estreito", "The Narrow Corridor"],
+    ["As Origens da Ordem Política", "The Origins of Political Order"],
+    ["As Consolações da Filosofia", "The Consolations of Philosophy"],
+    ["Dar e Receber", "Give and Take"],
+    ["Os Problemas da Filosofia", "The Problems of Philosophy"],
+    ["Doutrina das Cores", "Teoria das Cores"],
+    ["Paz a Cada Passo", "Peace Is Every Step"],
+    ["A Vontade de Crer", "The Will to Believe"],
+    ["Viajando com Charley", "Travels with Charley"],
+    ["Como o Mundo Funciona", "How the World Really Works"],
+    ["Energia e Civilização", "Energy and Civilization"],
+    ["Os Ungidos", "A Visão dos Ungidos"],
+    ["Eichmann em Jerusalém", "Eichmann in Jerusalem"],
+    ["O Fim do Mundo e o Impiedoso País das Maravilhas", "Hard-Boiled Wonderland and the End of the World"],
+    ["Mauá: Empresário do Império", "Mauá, Empresário do Império"],
+    ["Lobos da Planície", "Wolf of the Plains"],
+    ["Eu e Tu", "I and Thou"],
+    ["A Sabedoria dos Psicopatas", "The Wisdom of Psychopaths"],
+    ["Como Enfrentar o Ódio", "Como Combater o Ódio"],
+    ["Conversas com Gestores de Ações Brasileiros", "Conversas com Gestores Brasileiros"],
+    ["A Armadilha da Identidade", "The Identity Trap"],
+    ["Deixe de Ser Pobre", "Deixa de Ser Pobre"],
+    ["A Redoma de Vidro", "The Bell Jar"],
+    ["A Lição Final", "The Last Lecture"],
+    ["Linguagem, Verdade e Lógica", "Language, Truth and Logic"],
+    ["O Coração das Trevas", "Heart of Darkness"],
+    ["Narrativas Econômicas", "Narrative Economics"],
+    ["A Virtude da Raiva", "The Gift of Anger"],
+    ["Por que o Liberalismo Fracassou", "Why Liberalism Failed"],
+    ["Matéria Médica", "De Materia Medica"],
+    ["No Limite", "On the Edge"],
+    ["Virando a Própria Mesa", "Maverick"],
+    ["Infiel", "Infidel"],
+    ["Utilitarismo", "Utilitarianism"],
+    ["Deskbound", "Desk Bound"],
+    ["The Adventures of Johnny Bunko", "The Adventures of Johnny Bunco"],
+    ["Amoralman", "Amoral Man"],
+    ["From Transgender to Transhuman", "Transgender to Transhuman"],
+    ["Ramit Sethi's 2007 Guide to Kicking Ass", "Ramit's 2007 Guide to Kicking Ass"],
+    ["Is Sauna the Next Big Performance-Enhancing Drug?", "Are Saunas the Next Big Performance-Enhancing Drug?"],
+    ["Screw It, Let's Do It", "Screw It, Just Do It"],
+    ["The Pmarca Blog Archives", "Pmarca Blog Archive"],
+    ["A Monetary and Fiscal History of the United States", "A Monetary and Fiscal History of the United States, 1961-2021"],
 ]
 
 # Títulos genéricos que são de fato obras diferentes de autores diferentes.
@@ -313,6 +643,12 @@ TITULOS_HOMONIMOS = {
     "Tough", "Confidence", "Shift", "Adrift", "Chaos", "Henry V", "The Bear",
     "Leadership", "Principia Mathematica", "The First World War", "Outraged",
     "The Secret History",
+    # 28/11/2026: a entrada sem autor é OUTRA obra, e o --auto a entregava ao
+    # autor da homônima. O romance de Dostoiévski e o artigo de Gary Becker;
+    # o livro bíblico e o romance de Leon Uris; o livro sobre a McKinsey
+    # (Duff McDonald) e o thriller de John Grisham; um paper da Kinea e
+    # Kafka; a conquista espanhola e o livro de Roger Crowley.
+    "Crime and Punishment", "Êxodo", "The Firm", "Metamorfose", "Conquistadores",
 }
 
 # Entradas que precisam de decisão humana e que o script não tenta consertar.
@@ -351,6 +687,12 @@ def sobrenomes(autor: str) -> set[str]:
     return {p.split()[-1] for p in re.split(r"\s+e\s+|\s+and\s+|[,/&]", normal) if p.split()}
 
 
+# Pessoas diferentes com o mesmo primeiro e último nome: a chave delas é o
+# nome inteiro. Michael S. Malone (jornalista de tecnologia) e Michael P.
+# Malone (historiador, biógrafo de James J. Hill).
+NOME_INTEIRO = {"Michael P. Malone"}
+
+
 def chave_autor(autor: str) -> str:
     """Primeiro + último token — junta 'Nassim Taleb' e 'Nassim Nicholas Taleb'.
 
@@ -362,7 +704,7 @@ def chave_autor(autor: str) -> str:
     tokens = normal.split()
     if not tokens:
         return ""
-    if re.search(r"\b(e|and|com)\b|,|&", sem_acento(autor).lower()):
+    if autor in NOME_INTEIRO or re.search(r"\b(e|and|com)\b|,|&", sem_acento(autor).lower()):
         return " ".join(tokens)
     return f"{tokens[0]} {tokens[-1]}" if len(tokens) > 1 else tokens[0]
 
@@ -406,7 +748,9 @@ def autor_que_cobre(autores: list[str]) -> str | None:
 
 def obvio(chave: str, membros: list[dict], autores: list[str], unico: str | None) -> bool:
     """Fusão que não precisa de leitura humana:
-    - par PT/EN que já está em ALIASES (alguém já decidiu);
+    - par PT/EN que já está em ALIASES (alguém já decidiu), desde que os
+      autores não divirjam: o alias vale pelo título, e um "Princípios" de
+      outro autor entraria no do Ray Dalio com o autor apagado;
     - mesmo tipo (nada de livro com filme) e
       - um autor só (ou coautoria que um nome cobre), ou
       - ninguém com autor, mas o título inteiro igual (só caixa, acento e
@@ -414,7 +758,7 @@ def obvio(chave: str, membros: list[dict], autores: list[str], unico: str | None
         ser livros diferentes.
     Autores que divergem ("Jaws" de Benchley e de outro) ficam pra leitura."""
     if chave.startswith("alias:"):
-        return True
+        return not autores or unico is not None
     if len({m["tipo"] for m in membros}) > 1:
         return False
     if autores:
@@ -452,6 +796,11 @@ def monta_plano(livros, so_obvios=False):
             or bool(NAO_LIVRO.search(l["titulo"] or ""))
         )
         autor = None if eh_outro else limpa_autor(l.get("autor"))
+        # O normalize_pessoas pula o livro quando o mesmo título já existe com
+        # o nome certo ("Os Quatro Compromissos" de Dom e de Don Miguel Ruiz):
+        # aqui as duas entradas passam a ter o mesmo autor e se fundem.
+        if autor:
+            autor = GRAFIA_CERTA.get(autor, autor)
         # só livro: filme não tem autor, e a chave sem artigo junta "A Odisseia"
         # (o filme) com "Odisseia" (Homero)
         correcao = autor_por_slug.get(slug_titulo(titulo))
@@ -548,8 +897,16 @@ def monta_plano(livros, so_obvios=False):
             # coautoria ("Sandberg" e "Sandberg e Grant"): fica o nome completo
             autores = [unico] if unico else []
 
+        preferido = None
         if chave.startswith("alias:"):
-            membros.sort(key=lambda m: ordem_alias.get(slug_titulo(m["titulo"]), 99))
+            # O título que fica é o primeiro da linha de ALIASES (o brasileiro),
+            # mas a ENTRADA que fica é a mais citada: é dela o endereço
+            # /livro/<slug> que já circula, e slug nunca é reescrito. Antes
+            # ficava a do primeiro título, e "Getting Things Done" (39
+            # citações) sumia pra dar lugar a "A Arte de Fazer Acontecer" (1).
+            membros.sort(key=lambda m: (ordem_alias.get(slug_titulo(m["titulo"]), 99), -m["citacoes"]))
+            preferido = membros[0]["titulo"]
+            membros.sort(key=lambda m: -m["citacoes"])
         else:
             # mesmo título: fica a forma sem subtítulo e, entre essas, a mais
             # citada. "Mais curto" sozinho tirava o artigo ("O Padrão Bitcoin"
@@ -562,6 +919,9 @@ def monta_plano(livros, so_obvios=False):
             )
 
         canonico, duplicatas = membros[0], membros[1:]
+        if preferido and canonico["titulo"] != preferido:
+            canonico["titulo_alt"].append(canonico["titulo"])
+            canonico["titulo"] = preferido
         canonico["autor"] = " / ".join(autores) if autores else None
         if len(autores) > 1:
             incertos.append(canonico)
@@ -741,10 +1101,27 @@ def aplica_splits(splits):
         supabase.table("livros").delete().eq("id", e["id"]).execute()
 
 
+def herda(canonico_id, duplicata_id):
+    """Capa, descrição e título original que só a duplicata tem passam pro
+    canônico: a linha dela é apagada, e o livro ficava sem capa."""
+    campos = "capa_url, descricao, titulo_original"
+    try:
+        fica = supabase.table("livros").select(campos).eq("id", canonico_id).execute().data
+        sai = supabase.table("livros").select(campos).eq("id", duplicata_id).execute().data
+        if not fica or not sai:
+            return
+        falta = {k: v for k, v in sai[0].items() if v and not fica[0].get(k)}
+        if falta:
+            supabase.table("livros").update(falta).eq("id", canonico_id).execute()
+    except Exception as err:
+        print(f"  (não herdou capa/descrição de {duplicata_id}: {err})")
+
+
 def aplica_merges(merges):
     print("\n=== APLICANDO MERGES ===")
     for canonico, duplicatas in merges:
         for d in duplicatas:
+            herda(canonico["id"], d["id"])
             rels = supabase.table("episode_livros").select("*").eq(
                 "livro_id", d["id"]
             ).execute()
