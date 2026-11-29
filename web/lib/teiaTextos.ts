@@ -69,8 +69,8 @@ function monta(idioma: IdiomaTeia) {
     dicaToque: en ? "Zoom in and tap a dot." : "Aproxime e toque num ponto.",
     /** Só em tela estreita: os rankings e os gráficos em volta não cabem no celular. */
     telaGrande: en
-      ? "There's more on a computer: rankings and charts around the graph."
-      : "No computador tem mais: rankings e gráficos em volta da teia.",
+      ? "For a better experience, open the graph on a bigger screen."
+      : "Para uma experiência melhor, abra a teia numa tela maior.",
     fecharAviso: en ? "Dismiss" : "Dispensar o aviso",
     aproximar: en ? "Zoom in" : "Aproximar",
     afastar: en ? "Zoom out" : "Afastar",
