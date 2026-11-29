@@ -1,8 +1,8 @@
-import { unstable_cache } from "next/cache";
 import { supabase, todas } from "@/lib/dados";
 import { slugify } from "@/lib/slug";
 import { HOSTS, podcastVisivel } from "@/lib/podcasts";
 import { tituloEpisodio } from "@/lib/falas";
+import { umaVez } from "@/lib/umaVez";
 
 /**
  * A página de uma pessoa: os episódios de que participou e os livros que
@@ -94,7 +94,7 @@ const hostDe = new Map(
 );
 
 /** slug → grafias e contagens. Com cache: roda em toda página de pessoa. */
-const indicePessoas = unstable_cache(
+const indicePessoas = umaVez(
   async (): Promise<Record<string, FichaIndice>> => {
     const [citacoes, episodios] = await Promise.all([
       todas((de, ate) =>
@@ -136,9 +136,7 @@ const indicePessoas = unstable_cache(
     }
     for (const nomes of Object.values(HOSTS)) for (const n of nomes) ficha(n).participacoes += 1;
     return indice;
-  },
-  ["indice-pessoas"],
-  { revalidate: false, tags: ["dados"] }
+  }
 );
 
 /** As páginas que vão pro sitemap. */

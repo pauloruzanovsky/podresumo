@@ -220,6 +220,12 @@ checks. Etapa nova do pipeline registra ali com `etapas.registra(tipo, ...)`.
   cada 8 KB, e quem mais gerava escrita eram robôs de IA (meta-webindexer,
   GPTBot): estão barrados em `app/robots.ts` desde 19/11/2026.
   Endereço antigo por id redireciona pro slug.
+- Índices que rodam em toda página (pessoas, busca, menu, livros em comum)
+  guardam o resultado com `umaVez` (`lib/umaVez.ts`), na memória da instância.
+  **Não usar `unstable_cache`**: o cache de dados da Vercel sobrevive ao
+  deploy, e de 08/11 a 29/11/2026 o índice de pessoas ficou parado, com mais
+  da metade das páginas `/pessoa/<slug>` em "Pessoa não encontrada" (o build
+  local repetia o erro por causa de `web/.next/cache/fetch-cache`).
 - **Teia (`/teia`)**: todos os livros e episódios como pontos, um fio por
   citação (estilo grafo do Obsidian). `web/scripts/teia.mjs` roda no build
   depois do retrato, calcula as posições (ForceAtlas2, ~30 s; pula se o

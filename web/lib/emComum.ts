@@ -1,7 +1,7 @@
-import { unstable_cache } from "next/cache";
 import { supabase, todas } from "@/lib/dados";
 import { livroDaCasa, podcastVisivel } from "@/lib/podcasts";
 import { tituloEpisodio } from "@/lib/falas";
+import { umaVez } from "@/lib/umaVez";
 
 /**
  * Os livros que aparecem em mais de um podcast: o mesmo livro indicado pelo
@@ -69,7 +69,7 @@ function nota(r: any) {
   );
 }
 
-export const carregarEmComum = unstable_cache(
+export const carregarEmComum = umaVez(
   async (): Promise<{ livros: LivroEmComum[]; podcasts: number }> => {
     const { data, error } = await todas((de, ate) =>
       supabase
@@ -152,7 +152,5 @@ export const carregarEmComum = unstable_cache(
         a.titulo.localeCompare(b.titulo)
     );
     return { livros, podcasts: podcastsVistos.size };
-  },
-  ["livros-em-comum"],
-  { revalidate: false, tags: ["dados"] }
+  }
 );

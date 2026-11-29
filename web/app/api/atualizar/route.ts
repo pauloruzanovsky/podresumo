@@ -14,7 +14,10 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok: false }, { status: 401 });
   }
 
-  // os índices em unstable_cache (busca, pessoas, menu) e as páginas
+  // Ninguém chama esta rota desde 08/11/2026: o dado novo entra com deploy
+  // (flows.atualizar_site). Os índices (busca, pessoas, menu) saíram do
+  // unstable_cache e moram na memória da instância (lib/umaVez), então a
+  // etiqueta "dados" já não marca nada; fica só a limpeza das páginas.
   revalidateTag("dados", { expire: 0 });
   revalidatePath("/", "layout");
   return NextResponse.json({ ok: true });

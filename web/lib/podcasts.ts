@@ -1,10 +1,10 @@
-import { unstable_cache } from "next/cache";
 import { slugify } from "@/lib/slug";
 import { supabase } from "@/lib/dados";
 
 // Podcasts ocultos, em inglês e autores "da casa" moram em lib/casa.mjs: o script da
 // teia (scripts/teia.mjs) lê as mesmas listas no Node, antes do build.
 import { AUTORES_DA_CASA, PODCASTS_EM_INGLES, PODCASTS_OCULTOS, livroDaCasa } from "./casa.mjs";
+import { umaVez } from "@/lib/umaVez";
 
 export { PODCASTS_EM_INGLES, PODCASTS_OCULTOS, livroDaCasa };
 
@@ -103,7 +103,7 @@ async function seloAcompanhada(podcastId: string) {
  * As estantes do menu, do maior acervo pro menor. Roda em toda página, por
  * isso o cache: podcast novo não entra todo dia.
  */
-export const estantesDoMenu = unstable_cache(
+export const estantesDoMenu = umaVez(
   async (): Promise<EstanteDoMenu[]> => {
     const { data, error } = await supabase
       .from("podcasts")
@@ -129,7 +129,5 @@ export const estantesDoMenu = unstable_cache(
         })
     );
     return estantes.sort((a, b) => b.episodios - a.episodios);
-  },
-  ["estantes-do-menu"],
-  { revalidate: false, tags: ["dados"] }
+  }
 );
