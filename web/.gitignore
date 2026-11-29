@@ -45,3 +45,6 @@ next-env.d.ts
 
 # versão do retrato (scripts/retrato.mjs), gerada no build
 /public/retrato-versao.txt
+
+# a teia, gerada no build (scripts/teia.mjs)
+/public/teia/

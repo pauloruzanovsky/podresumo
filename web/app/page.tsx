@@ -21,6 +21,7 @@ import BaralhoCitacoes, { type Destaque } from "@/components/BaralhoCitacoes";
 import { carregarEmComum } from "@/lib/emComum";
 import { NumberTicker } from "@/components/ui/number-ticker";
 import { LinhaRanking } from "@/components/RankingEmComum";
+import ChamadaTeia from "@/components/ChamadaTeia";
 
 // Sem prazo: o site lê o retrato do banco tirado no build (lib/dados.ts), então
 // os dados só mudam com deploy novo, que já zera o cache. Remontar a cada dia
@@ -306,6 +307,10 @@ export default async function Home() {
       <div className="max-w-3xl mx-auto mt-8 mb-14 sm:mt-12 sm:mb-16">
         <Newsletter variante="hero" capas={recentes} />
       </div>
+
+      {/* A teia: o acervo inteiro num mapa. Vem antes dos rankings porque é
+          o que mais impressiona de relance, e o cartão leva pra /teia. */}
+      <ChamadaTeia />
 
       {/* O top 10 dos livros citados em todos os podcasts, já aberto: é o que
           só aparece juntando os programas, e chama mais atenção que um link */}

@@ -86,6 +86,14 @@ export default function RootLayout({
               >
                 Episódios
               </Link>
+              {/* No celular não cabe mais um item ao lado do logo: lá a teia
+                  entra pela chamada da home e pelo rodapé. */}
+              <Link
+                href="/teia"
+                className="hidden sm:block px-3 py-1.5 rounded-lg text-[13px] font-medium text-muted hover:text-foreground transition-colors"
+              >
+                Teia
+              </Link>
               {/* A busca só existia na home. Um campo inteiro aqui não cabe no
                   celular: a lupa abre a página de busca, com o campo em foco. */}
               <Link
@@ -127,6 +135,9 @@ export default function RootLayout({
               </Link>
               <Link href="/episodios" className="hover:text-foreground transition-colors">
                 Episódios
+              </Link>
+              <Link href="/teia" className="hover:text-foreground transition-colors">
+                Teia
               </Link>
             </nav>
           </div>

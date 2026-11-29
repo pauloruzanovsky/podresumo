@@ -49,6 +49,15 @@ comitar chave.
    "DUVIDOSOS", que o painel conta pro Paulo decidir. A rotina de domingo roda
    `--auto --apply --sem-deploy`. **Sem `--auto`, nunca aplicar sem ler o
    plano**: já propôs fusão errada de homônimos (`TITULOS_HOMONIMOS`).
+   Num grupo de `ALIASES` o título que fica é o primeiro da linha (o
+   brasileiro), mas a entrada que fica é a mais citada, que herda capa e
+   descrição das absorvidas: o slug dela é o que já circula. Alias com autores
+   divergentes não funde no `--auto` (vai pros duvidosos). As grafias de
+   `normalize_pessoas.ALIASES` valem aqui também. O site redireciona o slug
+   do livro absorvido pro que ficou (`slugAbsorvido` em `web/lib/resolver.ts`,
+   a partir de `titulo_alt`). Em 28/11/2026 foram 700 linhas fundidas de uma
+   vez; a cópia de antes está em
+   `pipeline/respostas/backups/antes-das-fusoes-2026-11-28.json`.
 5. `backfill_capas` — capas via Open Library e Google Books;
    `capas_manuais.json` sobrepõe.
 6. `preencher_slugs` — gera os endereços `/livro/<slug>` e `/episodio/<slug>`
@@ -211,6 +220,50 @@ checks. Etapa nova do pipeline registra ali com `etapas.registra(tipo, ...)`.
   cada 8 KB, e quem mais gerava escrita eram robôs de IA (meta-webindexer,
   GPTBot): estão barrados em `app/robots.ts` desde 19/11/2026.
   Endereço antigo por id redireciona pro slug.
+- **Teia (`/teia`)**: todos os livros e episódios como pontos, um fio por
+  citação (estilo grafo do Obsidian). `web/scripts/teia.mjs` roda no build
+  depois do retrato, calcula as posições (ForceAtlas2, ~30 s; pula se o
+  retrato e o script não mudaram) e grava arquivos estáticos em
+  `web/public/teia/` (gitignored): `grafo.json` (~1,4 MB, ~630 KB comprimido),
+  `falas/<n>.json` (a fala e quem citou, 64 fatias baixadas sob demanda) e
+  `previa.json`; pro servidor, `retrato/teia-{meta,previa,grafo}.json`
+  (`lib/teia.ts`). O navegador só desenha: `components/teia/motor.ts` (sigma
+  **v3**, WebGL; a v4 reescreveu a API) e `components/Teia.tsx`, que mora no
+  `app/teia/layout.tsx` (as páginas só dão título e cartão).
+  - Decisões do Paulo: pontos = livros + episódios, sem os de tipo `outro`;
+    cor por podcast (`CORES` em `teia.mjs`, por parentesco) e ouro pro livro
+    citado em 2+ podcasts; capas surgem com o zoom (canvas 2D por cima, porque
+    o Google Books não manda CORS); sempre escura (`data-theme="dark"` na
+    caixa); tamanho do livro conta só citação de fora da casa (`lib/casa.mjs`,
+    que `lib/podcasts.ts` reexporta).
+  - Uma busca só (livro, autor, pessoa, episódio, com abas por tipo) em vez de
+    um filtro por tipo: lista suspensa de 7 mil itens ninguém rola. Autor e
+    pessoa acendem um grupo de pontos. O mouse sobre uma linha do cartão marca
+    o ponto na teia.
+  - Barra de baixo, três modos: **Período** (atalhos de 7/30/365 dias, datas à
+    mão pela data de lançamento do episódio, lista dos livros do período e o
+    play que mostra a teia crescendo desde 2015), **Caminho** (o mais curto
+    entre dois livros, por busca em largura; a teia fica acesa enquanto se
+    escolhe, o primeiro livro só é marcado, e a barra oferece os mais citados
+    como atalho) e **Passeio** (o primeiro colocado de cada coisa: livro,
+    autor, podcast que mais cita, o Os Sócios, episódio, ponte e convidado,
+    em `montaPasseio`).
+  - Os números da legenda acompanham o que está aberto: com um livro, em
+    quantos episódios de cada podcast ele foi citado (`recorte`).
+  - Endereços: `/teia/livro/<slug>`, `/teia/episodio/<slug>` e
+    `/teia/pessoa/<slug>` (`app/teia/[tipo]/[slug]`: noindex, fora do sitemap,
+    com cartão de WhatsApp próprio de 100 a 200 KB, que é o que o botão de
+    compartilhar manda), `/teia?autor=`, `?caminho=a~b`, `?dias=7` e
+    `?desde=&ate=`. A chamada da home não destaca ninguém (o link "A teia de
+    Bruno Perini" saiu a pedido do Paulo em 28/11); `/teia/pessoa/bruno-perini`
+    continua existindo como qualquer outra pessoa.
+  - Também: chamada na home (`ChamadaTeia`, com capas), mini-teia em SVG na
+    página do livro (`MiniTeia`, sem JavaScript), "Ver na teia" na página de
+    pessoa e o cartão geral (`app/teia/opengraph-image.tsx`, ~350 KB: com todos
+    os fios passava de 1 MB, medir antes de pôr detalhe).
+  - Camada criada com `renderer.createCanvas` precisa de tamanho de tela
+    posto à mão (o sigma só cuida das dele): sem isso, em celular as capas
+    saíam fora do lugar.
 - Newsletter: inscrição em `/api/inscrever` manda o link assinado
   (`lib/confirmacao.ts`); o contato só entra no segmento do Resend pelo botão de
   `/confirmar`. Precisa de `RESEND_API_KEY`, `RESEND_SEGMENT_ID` e

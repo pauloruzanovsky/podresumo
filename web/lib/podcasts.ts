@@ -2,27 +2,11 @@ import { unstable_cache } from "next/cache";
 import { slugify } from "@/lib/slug";
 import { supabase } from "@/lib/dados";
 
-/**
- * Podcasts que estão no banco mas não aparecem no site.
- *
- * Esconder em vez de apagar: os episódios e as citações continuam lá, e
- * religar é tirar o nome desta lista — sem baixar nem extrair nada de novo.
- * O Modern Wisdom ficou oculto até ser reextraído com o prompt atual (fala,
- * minuto e quem citou), em out/2026.
- */
-export const PODCASTS_OCULTOS: string[] = [];
+// Podcasts ocultos, em inglês e autores "da casa" moram em lib/casa.mjs: o script da
+// teia (scripts/teia.mjs) lê as mesmas listas no Node, antes do build.
+import { AUTORES_DA_CASA, PODCASTS_EM_INGLES, PODCASTS_OCULTOS, livroDaCasa } from "./casa.mjs";
 
-/**
- * Podcasts em outra língua: têm estante própria, mas a fala literal deles não
- * entra no baralho da home, que é a primeira coisa lida em português.
- */
-export const PODCASTS_EM_INGLES = [
-  "Modern Wisdom",
-  "The Tim Ferriss Show",
-  "Huberman Lab",
-  "The Knowledge Project",
-  "Founders",
-];
+export { PODCASTS_EM_INGLES, PODCASTS_OCULTOS, livroDaCasa };
 
 /**
  * Pra onde vão os links genéricos de "livros" (menu, busca da home, volta da
@@ -36,14 +20,6 @@ export const TODOS_OS_LIVROS = `${ESTANTE_PRINCIPAL}#todos-os-livros`;
 /** A lista de estantes, na home: é pra onde vai o "Estante" do menu. */
 export const ESTANTES = "/#estantes";
 
-/**
- * Quem apresenta o programa. Livro escrito por um deles sai das prateleiras
- * de destaque e ganha a "menção honrosa": o Bruno cita o próprio livro em
- * dezenas de episódios, quase sempre divulgando — no ranking geral ele
- * passava na frente de tudo sem ser indicação de leitura.
- */
-const AUTORES_DA_CASA = ["Bruno Perini", "Malu Perini", "Chris Williamson"];
-
 /** Quem apresenta cada programa: a busca leva o nome do host ao podcast. */
 export const HOSTS: Record<string, string[]> = {
   "Os Sócios Podcast": ["Bruno Perini", "Malu Perini"],
@@ -55,17 +31,6 @@ export const HOSTS: Record<string, string[]> = {
   Founders: ["David Senra"],
 };
 
-/**
- * Autor que só é "da casa" na própria estante. Os livros do Tim Ferriss são
- * divulgação no programa dele, mas no Os Sócios são recomendação de verdade:
- * tirá-los do site inteiro apagaria o Bruno falando de Trabalhe 4 Horas.
- */
-const DA_CASA_SO_NO_PROPRIO_PODCAST: Record<string, string[]> = {
-  "The Tim Ferriss Show": ["Tim Ferriss"],
-  // Protocols: divulgação no Huberman Lab, indicação no Ferriss e no MW
-  "Huberman Lab": ["Andrew Huberman"],
-};
-
 /** Quem apresenta fica de fora dos placares de quem mais cita. */
 export const APRESENTADORES = [
   ...AUTORES_DA_CASA,
@@ -75,15 +40,6 @@ export const APRESENTADORES = [
   "Shane Parrish",
   "David Senra",
 ];
-
-/** `podcast`: a estante em questão; sem ele, a regra do site inteiro. */
-export function livroDaCasa(autor?: string | null, podcast?: string | null): boolean {
-  if (!autor) return false;
-  return (
-    AUTORES_DA_CASA.includes(autor) ||
-    Boolean(podcast && DA_CASA_SO_NO_PROPRIO_PODCAST[podcast]?.includes(autor))
-  );
-}
 
 export function podcastVisivel(nome?: string | null): boolean {
   return Boolean(nome) && !PODCASTS_OCULTOS.includes(nome as string);

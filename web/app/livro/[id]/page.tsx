@@ -10,6 +10,7 @@ import { resolverLivro } from "@/lib/resolver";
 import BookCover from "@/components/BookCover";
 import Compartilhar from "@/components/Compartilhar";
 import ListaCitacoes from "@/components/ListaCitacoes";
+import MiniTeia from "@/components/MiniTeia";
 import Newsletter from "@/components/Newsletter";
 import { formatTimestamp } from "@/lib/tempo";
 
@@ -276,7 +277,7 @@ export default async function LivroPage({
   const { data: coCitadosRaw } = episodeIds.length
     ? await supabase
         .from("episode_livros")
-        .select("livro_id, livros(id, slug, titulo, autor, tipo, capa_url)")
+        .select("episode_id, livro_id, livros(id, slug, titulo, autor, tipo, capa_url)")
         .in("episode_id", episodeIds)
         .neq("livro_id", id)
     : { data: [] };
@@ -460,6 +461,29 @@ export default async function LivroPage({
           <ListaCitacoes citacoes={citacoes} livro={{ ...ref, titulo: livro.titulo }} />
         </>
       )}
+
+      {/* O livro no meio dos episódios que o citaram e dos livros que saíram
+          junto: um pedaço da teia (/teia), com a porta pra ela inteira. */}
+      <MiniTeia
+        livro={{ id, slug: ref.slug ?? null, titulo: livro.titulo, capa_url: livro.capa_url ?? null }}
+        episodios={citacoes.map((c) => ({
+          id: c.episode_id,
+          slug: c.episode_slug,
+          titulo: c.titulo,
+          podcast: c.podcast,
+        }))}
+        juntos={((coCitadosRaw ?? []) as any[])
+          .filter((r) => r.livros?.tipo === "livro")
+          .map((r) => ({
+            episode_id: r.episode_id,
+            livro: {
+              id: r.livros.id,
+              slug: r.livros.slug ?? null,
+              titulo: r.livros.titulo,
+              capa_url: r.livros.capa_url ?? null,
+            },
+          }))}
+      />
 
       {coCitados.length > 0 && (
         <section className="mt-14">

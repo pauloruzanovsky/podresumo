@@ -140,6 +140,25 @@ body {
 .mural-fileira[data-sentido="volta"] {
   animation-direction: reverse;
 }
+/* A teia da chamada da home (components/PreviaTeia) aproxima e desliza bem
+   devagar, só pra não parecer foto. Não gira: as capas ficariam tortas. */
+@keyframes teia-deriva {
+  from {
+    transform: scale(1) translate(0, 0);
+  }
+  to {
+    transform: scale(1.14) translate(-3%, 2.5%);
+  }
+}
+.teia-deriva {
+  animation: teia-deriva 45s ease-in-out infinite alternate;
+}
+@media (prefers-reduced-motion: reduce) {
+  .teia-deriva {
+    animation: none;
+  }
+}
+
 .mural:hover .mural-fileira {
   animation-play-state: paused;
 }
@@ -418,4 +437,26 @@ html {
   to {
     opacity: 1;
   }
+}
+
+/* A teia (/teia) ocupa a tela abaixo do menu. Ela é filha do <main>, que tem
+   z-index próprio: sem isto o rodapé, que vem depois, pintava por cima. */
+body:has([data-teia]) > main {
+  z-index: 40;
+}
+body:has([data-teia]) > footer {
+  display: none;
+}
+
+/* Passeio da teia: a barra que enche até a próxima parada (components/Teia). */
+@keyframes teia-passo {
+  from {
+    width: 0;
+  }
+  to {
+    width: 100%;
+  }
+}
+.teia-passo {
+  animation: teia-passo 9s linear forwards;
 }

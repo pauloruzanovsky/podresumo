@@ -17,6 +17,7 @@ import {
   type Pessoa,
 } from "@/lib/pessoas";
 import { formatTimestamp } from "@/lib/tempo";
+import { pontoDaTeia } from "@/lib/teia";
 
 // Sem prazo: o site lê o retrato do banco tirado no build (lib/dados.ts), então
 // os dados só mudam com deploy novo, que já zera o cache. Remontar a cada dia
@@ -321,6 +322,13 @@ export default async function PessoaPage({
   if (!p) return notFound();
 
   const capas = [...p.proprios, ...p.livros].slice(0, 3);
+  // só quem citou livro ou foi convidado de episódio com livro tem ponto na teia
+  let naTeia = false;
+  try {
+    naTeia = Boolean(pontoDaTeia("pessoa", slug));
+  } catch {
+    // sem a teia gerada (scripts/teia.mjs), a página segue sem o botão
+  }
 
   return (
     <div className="max-w-3xl mx-auto">
@@ -377,13 +385,23 @@ export default async function PessoaPage({
             , com a fala e o minuto de cada citação.
           </p>
         )}
-        <div className="flex justify-center mt-5">
+        <div className="flex flex-wrap justify-center gap-2 mt-5">
           <Compartilhar
             caminho={hrefPessoa(p.nome)}
             titulo={p.apresenta ? `Os livros que ${p.nome} mais cita` : `${p.nome} nos podcasts`}
             rotulo="Compartilhar esta página"
             texto="Compartilhar"
           />
+          {/* os mesmos livros como pontos, ligados aos episódios (/teia) */}
+          {naTeia && (
+            <Link
+              href={`/teia/pessoa/${slug}`}
+              className="inline-flex items-center gap-2 px-4 py-2.5 border border-border bg-background/60 hover:bg-card-hover text-sm font-medium rounded-full transition-colors"
+            >
+              Ver na teia
+              <span aria-hidden="true">→</span>
+            </Link>
+          )}
         </div>
       </header>
 
