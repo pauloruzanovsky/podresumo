@@ -224,6 +224,37 @@ function citadosJunto(i: number, g: GrafoTeia, viz: Vizinhanca, quantos: number)
     .map(([k]) => k);
 }
 
+const POSICOES = new WeakMap<GrafoTeia, { lugar: Uint32Array; empate: Uint32Array }>();
+
+/**
+ * O lugar de cada livro entre os mais citados, pelos episódios de fora da
+ * casa, como nos rankings do site e no tamanho do ponto: pelo total, os livros
+ * do Tim Ferriss citados no programa dele passavam a Bíblia. Empate divide o
+ * lugar e o seguinte pula: 1º, 2º, 2º, 4º. `empate` diz com quantos outros o
+ * livro divide.
+ */
+function posicoes(g: GrafoTeia) {
+  let p = POSICOES.get(g);
+  if (!p) {
+    const n = g.livros.length;
+    const ordem = Array.from({ length: n }, (_, i) => i).sort((a, b) => g.livros[b][7] - g.livros[a][7]);
+    const lugar = new Uint32Array(n);
+    const empate = new Uint32Array(n);
+    for (let de = 0; de < n; ) {
+      let ate = de;
+      while (ate < n && g.livros[ordem[ate]][7] === g.livros[ordem[de]][7]) ate++;
+      for (let k = de; k < ate; k++) {
+        lugar[ordem[k]] = de + 1;
+        empate[ordem[k]] = ate - de - 1;
+      }
+      de = ate;
+    }
+    p = { lugar, empate };
+    POSICOES.set(g, p);
+  }
+  return p;
+}
+
 /** Os pontos e fios que um autor, uma pessoa ou um caminho acendem. */
 function grupoDe(escolha: EscolhaTeia, { viz, indice }: Base): GrupoTeia | null {
   if (escolha.tipo === "a") {
@@ -486,6 +517,7 @@ function CartaoLivro({
   const capa = urlDaCapa(l[5]);
   const podcasts = grafo.podcasts.filter((_, k) => l[8] & (1 << k));
   const juntos = useMemo(() => citadosJunto(i, grafo, viz, 5), [i, grafo, viz]);
+  const { lugar, empate } = posicoes(grafo);
 
   // O destaque segue a página do livro: fala literal, em português antes de
   // inglês, recomendação antes de menção, a mais recente. O resto, por data.
@@ -528,6 +560,21 @@ function CartaoLivro({
             <span className="font-semibold text-foreground">{plural(l[6], "episódio", "episódios")}</span>
             {podcasts.length > 1 && ` · ${podcasts.length} podcasts`}
           </p>
+          {l[7] > 0 ? (
+            <p
+              className="text-xs text-muted mt-1 leading-relaxed"
+              title="Lugar entre os livros da teia, pelo número de episódios em que foi citado. Citação do autor no próprio podcast não conta."
+            >
+              <span className="font-semibold text-accent-light">{numero(lugar[i])}º</span> de{" "}
+              {numero(grafo.livros.length)} livros mais citados
+              {empate[i] > 0 && `, empatado com ${numero(empate[i])}`}
+              {l[7] < l[6] && ` (contam os ${numero(l[7])} de fora do podcast do autor)`}
+            </p>
+          ) : (
+            <p className="text-xs text-muted mt-1 leading-relaxed">
+              Fora do ranking: só foi citado no podcast do próprio autor
+            </p>
+          )}
           <div className="flex flex-wrap gap-1 mt-1.5">
             {podcasts.map((p) => (
               <span key={p.nome} title={p.nome}>
