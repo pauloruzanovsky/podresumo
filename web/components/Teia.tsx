@@ -980,7 +980,11 @@ function CartaoCaminho({
 
 // ------------------------------------------------------------------ período
 
-/** O que cai num período: os episódios lançados nele e os livros que citaram. */
+/**
+ * O que cai num período: os episódios lançados nele e os livros que citaram,
+ * com o número de episódios de fora da casa em que cada um apareceu (0 pro
+ * livro que só foi citado no podcast do próprio autor).
+ */
 function contaPeriodo(p: Periodo, g: GrafoTeia, viz: Vizinhanca) {
   let eps = 0;
   const livros = new Map<number, number>();
@@ -991,7 +995,11 @@ function contaPeriodo(p: Periodo, g: GrafoTeia, viz: Vizinhanca) {
     if (data < p.de || data > p.ate) return;
     eps += 1;
     for (const [i] of viz.livrosDoEp[j]) {
-      livros.set(i, (livros.get(i) ?? 0) + 1);
+      // O livro do apresentador citado no programa dele entra na lista, mas
+      // não soma, como nos rankings e no tamanho do ponto: senão a lista de
+      // 2021 abria com os livros do Tim Ferriss e o grafo os mostrava pequenos.
+      const daCasa = Boolean((g.casa?.[i] ?? 0) & (1 << e[5]));
+      livros.set(i, (livros.get(i) ?? 0) + (daCasa ? 0 : 1));
       porPodcast[e[5]].add(i);
     }
   });
@@ -1014,7 +1022,7 @@ function CartaoPeriodo({
   const t = useTextos();
   // os mais citados no período primeiro; no empate, os mais citados da teia
   const lista = useMemo(
-    () => [...livros.entries()].sort((a, b) => b[1] - a[1] || grafo.livros[b[0]][6] - grafo.livros[a[0]][6]),
+    () => [...livros.entries()].sort((a, b) => b[1] - a[1] || grafo.livros[b[0]][7] - grafo.livros[a[0]][7]),
     [livros, grafo]
   );
   return (

@@ -278,10 +278,12 @@ checks. Etapa nova do pipeline registra ali com `etapas.registra(tipo, ...)`.
     vezes (citações ÷ 20) elevado a `ENFASE_DAS_CAPAS` (`motor.ts`; 0,35 em
     29/11/2026, escolhido pelo Paulo). `?ajuste=1` no endereço mostra um
     controle deslizante pra experimentar outro valor olhando a teia.
-  - Com um podcast aceso na legenda, o tamanho do livro (ponto, capa e nome)
-    conta só as citações daquele podcast (`pesosDoPodcast` em `motor.ts`): no
-    Os Sócios o maior é Pai Rico, Pai Pobre, não a Bíblia. É automático, sem
-    botão, pra bater com o ranking ao lado, que já seguia o filtro.
+  - Com um podcast aceso na legenda ou um período escolhido, o tamanho do
+    livro (ponto, capa e nome) conta só as citações daquele recorte
+    (`pesosDoRecorte` em `motor.ts`): no Os Sócios o maior é Pai Rico, Pai
+    Pobre, não a Bíblia; em 2021, o mais citado em 2021. É automático, sem
+    botão, pra bater com o ranking ao lado, que já seguia o filtro. Na
+    animação do período os pontos crescem com as citações chegando.
   - **Em inglês: `/en/graph`** (desde 29/11/2026, a única parte do site em
     inglês; nasceu pro post no Twitter). A mesma tela (`<Teia idioma="en">`)
     com outro grafo: `teia.mjs` gera as duas variantes, e a em inglês só tem

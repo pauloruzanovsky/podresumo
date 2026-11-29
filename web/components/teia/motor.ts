@@ -248,15 +248,24 @@ export function criaMotor({
   let cobertoADireita = 0;
   let filtro: number | null = null;
   /**
-   * Com um podcast aceso, o tamanho de cada livro (e a lista de capas) conta só
-   * as citações desse podcast: no Os Sócios o maior é o mais citado lá, não a
-   * Bíblia. Null sem filtro e nas pontes, que seguem a régua da teia inteira.
+   * Com um podcast aceso ou um período escolhido, o tamanho de cada livro (e a
+   * lista de capas) conta só as citações desse recorte: no Os Sócios o maior é
+   * o mais citado lá, não a Bíblia; em 2021, o mais citado em 2021. Null sem
+   * recorte e nas pontes, que seguem a régua da teia inteira. `umaCitacao` é
+   * quanto pesa um livro citado uma vez só (as contagens são esticadas).
    */
-  let noFiltro: { tamanho: Float32Array; capas: ComCapa[] } | null = null;
+  let noFiltro: { tamanho: Float32Array; capas: ComCapa[]; umaCitacao: number } | null = null;
   let sobre: string | null = null;
   let entrando = !semEntrada;
   // período: quais episódios e livros estão dentro (null = sem filtro de data)
-  let noPeriodo: { eps: Uint8Array; livros: Uint8Array; poucos: boolean; comNome: boolean } | null = null;
+  let noPeriodo: {
+    eps: Uint8Array;
+    livros: Uint8Array;
+    poucos: boolean;
+    comNome: boolean;
+    /** A animação da linha do tempo: os pontos crescem com as citações que vão chegando. */
+    crescendo: boolean;
+  } | null = null;
   const foraDoPeriodo = (no: string) =>
     noPeriodo !== null && !(no[0] === "e" ? noPeriodo.eps : noPeriodo.livros)[Number(no.slice(1))];
 
@@ -418,32 +427,42 @@ export function criaMotor({
   const capaDaChave = new Map(comCapa.map((c) => [c.chave, c]));
 
   /**
-   * O peso de cada livro dentro de um podcast: em quantos episódios dele foi
-   * citado, sem contar o livro do apresentador no próprio programa (`g.casa`,
-   * como nos rankings). Podcast pequeno tem contagens baixas (o mais citado do
-   * Knowledge Project aparece em poucos episódios), e com a régua da teia
-   * inteira nenhum ponto cresceria: as contagens são esticadas até o primeiro
-   * colocado chegar perto do tamanho do mais citado da teia, no máximo 4×,
-   * pra livro de uma citação só não virar ponto grande.
+   * O peso de cada livro dentro do recorte que está valendo (o podcast aceso,
+   * o período, ou os dois): em quantos episódios do recorte foi citado, sem
+   * contar o livro do apresentador no próprio programa (`g.casa`, como nos
+   * rankings). Recorte pequeno tem contagens baixas (o mais citado do Knowledge
+   * Project, ou de uma semana, aparece em poucos episódios), e com a régua da
+   * teia inteira nenhum ponto cresceria: as contagens são esticadas até o
+   * primeiro colocado chegar perto do tamanho do mais citado da teia, no
+   * máximo 4×, pra livro de uma citação só não virar ponto grande. Na animação
+   * da linha do tempo não estica: os pontos crescem com as citações chegando.
    */
   const maiorDaTeia = Math.max(1, ...g.livros.map((l) => l[7]));
-  function pesosDoPodcast(k: number) {
+  function pesosDoRecorte(): typeof noFiltro {
+    const k = filtro !== null && filtro >= 0 ? filtro : null;
+    const eps = noPeriodo?.eps ?? null;
+    if (k === null && !eps) return null;
     const citado = new Float32Array(g.livros.length);
     let maior = 0;
     viz.epsDoLivro.forEach((lista, i) => {
-      if ((g.casa?.[i] ?? 0) & (1 << k)) return;
+      const casa = g.casa?.[i] ?? 0;
       let n = 0;
-      for (const [j] of lista) if (g.eps[j][5] === k) n += 1;
+      for (const [j] of lista) {
+        const p = g.eps[j][5];
+        if ((k !== null && p !== k) || (eps && !eps[j]) || casa & (1 << p)) continue;
+        n += 1;
+      }
       citado[i] = n;
       if (n > maior) maior = n;
     });
-    const estica = limita(maiorDaTeia / Math.max(1, maior), 1, 4);
+    const estica = noPeriodo?.crescendo ? 1 : limita(maiorDaTeia / Math.max(1, maior), 1, 4);
     return {
       tamanho: citado.map((n) => (0.9 + 0.82 * Math.sqrt(n * estica)) * fator),
       capas: comCapa
         .map((c) => ({ ...c, tamanho: citado[c.i] * estica }))
         .filter((c) => c.tamanho > 0)
         .sort((a, b) => b.tamanho - a.tamanho),
+      umaCitacao: estica,
     };
   }
   /** Com um ponto em foco, só os livros dele mostram capa, do tamanho que for. */
@@ -513,7 +532,11 @@ export function criaMotor({
       const p = renderer.framedGraphToViewport(d);
       const h = todas
         ? Math.max(raio * 2.7, 17) * Math.max(1, (c.tamanho / CITADO_DE_BASE) ** enfase)
-        : Math.max(raio * 2.7, !foco ? 28 : c.chave === foco.principal ? 50 : 30);
+        : !foco
+          ? // período com poucos pontos: todas as capas aparecem, e a de quem foi
+            // citado mais vezes na fatia fica maior
+            Math.max(raio * 2.7, 28) * Math.max(1, (c.tamanho / (noFiltro?.umaCitacao ?? c.tamanho)) ** enfase)
+          : Math.max(raio * 2.7, c.chave === foco.principal ? 50 : 30);
       if (p.x < -h || p.x > width + h || p.y < -h || p.y > height + h) continue;
       desenhadas += 1;
       const capa = capas.get(c.i);
@@ -719,12 +742,14 @@ export function criaMotor({
     },
     filtra(novo) {
       filtro = novo;
-      noFiltro = novo !== null && novo >= 0 ? pesosDoPodcast(novo) : null;
+      noFiltro = pesosDoRecorte();
+      if (noPeriodo?.poucos) capasDoPeriodo = [...(noFiltro?.capas ?? [])].reverse();
       renderer.refresh();
     },
     tempo(periodo, opcoes) {
       if (!periodo) {
         noPeriodo = null;
+        noFiltro = pesosDoRecorte();
         capasDoPeriodo = [];
         renderer.refresh();
         return;
@@ -744,8 +769,10 @@ export function criaMotor({
       });
       const poucos = !opcoes?.crescendo && nos.size <= POUCOS;
       const quantos = livros.reduce((n, v) => n + v, 0);
-      noPeriodo = { eps, livros, poucos, comNome: quantos <= (toque ? 18 : 60) };
-      capasDoPeriodo = poucos ? comCapa.filter((c) => livros[c.i]).reverse() : [];
+      noPeriodo = { eps, livros, poucos, comNome: quantos <= (toque ? 18 : 60), crescendo: Boolean(opcoes?.crescendo) };
+      noFiltro = pesosDoRecorte();
+      // do menos pro mais citado na fatia: a capa maior fica por cima
+      capasDoPeriodo = poucos ? [...(noFiltro?.capas ?? [])].reverse() : [];
       renderer.refresh();
       if (opcoes?.enquadra && nos.size > 0) enquadra(nos, opcoes.enquadra);
     },
