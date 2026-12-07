@@ -68,3 +68,22 @@ export const PODCASTS_EM_INGLES = [
   "The Knowledge Project",
   "Founders",
 ];
+
+/**
+ * Cor de cada podcast, por parentesco: finanças do Brasil em verde, mente e
+ * corpo em azul, negócios e biografia em rosa. O ouro é das pontes, por isso
+ * nenhum podcast usa laranja ou amarelo. A ordem é a do círculo inicial:
+ * vizinho de cor nasce vizinho de lugar (na teia). A home usa a mesma ordem
+ * nos filtros da estante semana a semana.
+ */
+/** @type {Record<string, string>} */
+export const CORES_PODCAST = {
+  "Os Sócios Podcast": "#3ddc97",
+  "Market Makers": "#b4e33d",
+  Founders: "#e879f9",
+  "The Tim Ferriss Show": "#ff6f91",
+  "The Knowledge Project": "#a58bff",
+  "Modern Wisdom": "#5aa9ff",
+  "Huberman Lab": "#29d3e6",
+};
+export const COR_RESERVA = ["#7dd3c8", "#c4b5fd", "#fda4af", "#93c5fd"];

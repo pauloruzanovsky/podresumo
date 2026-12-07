@@ -35,7 +35,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import Graph from "graphology";
 import forceAtlas2 from "graphology-layout-forceatlas2";
-import { PODCASTS_EM_INGLES, PODCASTS_OCULTOS, livroDaCasa } from "../lib/casa.mjs";
+import { COR_RESERVA, CORES_PODCAST, PODCASTS_EM_INGLES, PODCASTS_OCULTOS, livroDaCasa } from "../lib/casa.mjs";
 
 const RAIZ = join(dirname(fileURLToPath(import.meta.url)), "..");
 const RETRATO = join(RAIZ, "retrato", "dados.json");
@@ -62,22 +62,9 @@ const QUADRO_PREVIA = 1000;
 /** Quantas capas vão na prévia (a chamada da home desenha as primeiras). */
 const CAPAS_DA_PREVIA = 90;
 
-/**
- * Cor de cada podcast, por parentesco: finanças do Brasil em verde, mente e
- * corpo em azul, negócios e biografia em rosa. O ouro é das pontes, por isso
- * nenhum podcast usa laranja ou amarelo. A ordem é a do círculo inicial:
- * vizinho de cor nasce vizinho de lugar.
- */
-const CORES = {
-  "Os Sócios Podcast": "#3ddc97",
-  "Market Makers": "#b4e33d",
-  Founders: "#e879f9",
-  "The Tim Ferriss Show": "#ff6f91",
-  "The Knowledge Project": "#a58bff",
-  "Modern Wisdom": "#5aa9ff",
-  "Huberman Lab": "#29d3e6",
-};
-const COR_RESERVA = ["#7dd3c8", "#c4b5fd", "#fda4af", "#93c5fd"];
+// As cores de cada podcast moram em lib/casa.mjs: a home pinta a estante
+// semana a semana com as mesmas.
+const CORES = CORES_PODCAST;
 
 function slug(texto) {
   return texto
